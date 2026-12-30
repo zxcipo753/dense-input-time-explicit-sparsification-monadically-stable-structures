@@ -1,0 +1,27 @@
+{
+  "title": "Dense-Input-Time Explicit Sparsification of Monadically Stable Relational Structures",
+  "publication_date": "2026-12-30",
+  "version": "1.0.0",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "creators": [
+    {
+      "name": "Peng, Qian",
+      "orcid": "0009-0009-2486-2485",
+      "affiliations": []
+    },
+    {
+      "name": "Wu, Peiwei",
+      "orcid": "0009-0008-3096-1669",
+      "affiliations": []
+    }
+  ],
+  "description": "For each fixed finite relational vocabulary of maximum arity a at least two, a deterministic encoder without class advice runs in (n+2)^(a+o(1)) time on every monadically stable class of n-element structures. It constructs a marked simple graph of total size (n+2)^(1+o(1)) and an explicit injection of the original elements into its vertices. On each input class the graphs belong to one nowhere dense class and admit a fixed copying-free first-order decoder. The main algorithmic step materializes a first-order quotient on a nowhere dense graph in time almost linear in the combined input and quotient sizes. Simultaneous isolation of feasible coordinates and a restricted counting index avoid enumerating all presentations of a point. Fixed-sentence model checking and preprocessing for constant-delay first-order enumeration have the same time bound as encoding. For dense tables the bound is almost linear in the input length, and a single ordered relation can force all n^a bit probes.",
+  "keywords": [
+    "monadic stability",
+    "nowhere dense graphs",
+    "first-order interpretations",
+    "sparsification",
+    "query enumeration"
+  ]
+}

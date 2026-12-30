@@ -1,0 +1,2089 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[letterpaper,textwidth=6.48in,textheight=9.21in,centering,footskip=25pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage[hidelinks,bookmarksnumbered]{hyperref}
+\hypersetup{pdftitle={Dense-Input-Time Explicit Sparsification of Monadically Stable Relational Structures},pdfauthor={Qian Peng and Peiwei Wu}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\newcommand{\C}{\mathcal C}
+\newcommand{\D}{\mathcal D}
+\newcommand{\Lcal}{\mathcal L}
+\newcommand{\ind}{\mathrel{\perp\!\!\!\perp}}
+\newcommand{\tp}{\operatorname{tp}}
+\newcommand{\dist}{\operatorname{dist}}
+\newcommand{\OK}{\operatorname{OK}}
+\newcommand{\bx}{\bar x}
+\newcommand{\by}{\bar y}
+\newcommand{\bu}{\bar u}
+\newcommand{\ba}{\bar a}
+\newcommand{\bv}{\bar v}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\polylog}{\operatorname{polylog}}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{\textup{doi:\nolinkurl{#1}}}}
+\newcommand{\arxiv}[1]{\href{https://arxiv.org/abs/#1}{\textup{arXiv:#1}}}
+\setlength{\parindent}{1.25em}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\abovedisplayskip}{8pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{8pt plus 2pt minus 2pt}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\raggedbottom
+\title{\vspace{-3.5em}\LARGE\bfseries Dense-Input-Time Explicit Sparsification of\\[2pt]
+Monadically Stable Relational Structures}
+\author{Qian Peng\thanks{Corresponding author: \texttt{qianpeng@student.unimelb.edu.au}} \and Peiwei Wu}
+\date{December 30, 2026}
+\begin{document}
+\maketitle
+\vspace{-1.2em}
+\begin{abstract}
+For every fixed relational vocabulary of maximum arity $a\ge2$, we give
+a deterministic algorithm that encodes an $n$-element structure from a
+monadically stable class in $(n+2)^{a+o(1)}$ time, without class advice.
+It writes a marked graph of almost linear size in a nowhere dense class.
+A first-order interpretation recovers the structure on designated vertices.
+The key step is to materialize a definable quotient in time almost linear
+in the combined input and output sizes, even when one point has polynomially
+many presentations. We isolate feasible coordinates simultaneously across
+all classes and list the selected tuples by restricted counts. The time
+bound also holds for model checking and for preprocessing before
+constant-delay enumeration. The dense bit-probe exponent is sharp.
+\end{abstract}
+
+\section{Introduction}
+Consider extending a binary structure by one element. Its new row and column
+are unary predicates on the old elements. If a sparse graph already represents
+the old structure, adding these marks makes the entire extension accessible
+to first-order (FO) queries. The difficulty is to \emph{write the next graph}
+before the following element arrives.
+
+Two independent costs can make this procedure cubic. On a star with $i$
+vertices, even the pairs at distance at most two fill an $i$-by-$i$ table.
+And on $i$ isolated vertices, finding the $i$ points of the identity quotient
+by a fresh length-$i$ marking for each point takes another $\Theta(i^2)$
+operations. Either cost sums to $\Theta(n^3)$ over prefixes. We remove both
+while allowing complete replacement of the graph at every step.
+
+\begin{theorem}[Explicit sparsification]\label{th:main}
+Fix a finite relational vocabulary $\Sigma$ of maximum arity at most $a$,
+where $a\ge2$. There is a deterministic encoder taking only a finite
+$\Sigma$-structure $A$ as input. It always terminates. On every monadically
+stable class $\C$, writing $n=|A|$ and $N=n+2$, it runs in $N^{a+o(1)}$
+time and outputs a marked simple graph $H$, an injection
+$\iota:A\to V(H)$ and decoding formulas.
+
+The graphs on $\C$ belong to one nowhere dense class and have
+$N^{1+o(1)}$ vertices, edges and mark incidences in total. One finite palette
+and one copying-free FO interpretation suffice on $\C$, recovering $A$
+via $\iota$ on precisely the designated vertices. Each fixed FO sentence
+can be decided without class advice in the same time. The time bound is
+$N^{2+o(1)}$ for binary structures and at most $(L+2)^{1+o(1)}$
+for dense input tables of length $L\ge n^a$.
+\end{theorem}
+
+\noindent
+Here $N^{c+o(1)}$ means an upper bound $O(N^{c+\eps})$ for every
+$\eps>0$, with constants depending on the class, fixed syntax and
+$\eps$. The algorithm takes no slack as input. The length bound excludes
+short adjacency lists. One ordered relation of arity $a$ can force all
+$n^a$ bit probes even on a class represented by marked edgeless graphs
+(Proposition~\ref{pr:probe}). On the positive side, the same preprocessing
+time suffices for constant-delay FO enumeration (Corollary~\ref{cor:enum}).
+
+\newpage
+\subsection{How to rebuild a quotient}
+Suppose every tuple in $V^w$ names one point. Even with constant delay,
+enumerating all presentations costs $|V|^w$ emissions for this singleton.
+Adding a linear order to choose least representatives would make the
+underlying graph complete.
+
+We use an external order and cover the graph by overlapping clusters with
+disjoint cores. Searches from the centers store short paths only to the
+members of their clusters. We express the number of answers as a signed
+sum of products of local counts. At a sum over clusters, a prescribed
+coordinate identifies a short list of possible summands. If no coordinate
+is prescribed, a single prefix-sum array answers an interval query.
+These are precisely the restrictions needed for bisection, in an order
+external to the graph.
+
+The second use of the cores is to choose representatives. Given
+$\phi(y;\bx)$ we construct a subpolynomial list of unary marks before
+seeing \emph{any} parameter assignment. Each nonempty fiber for $y$
+meets some mark exactly once. A different mark can work for each fiber.
+For a point of a quotient, the first fiber consists of its possible first
+coordinates, the next of the possible continuations once that coordinate
+is fixed, and so on. Formula~\eqref{eq:selector} combines the marks.
+Each combination selects at most one presentation of each point, and the
+combinations together cover all points. Equality joins now cost only in
+proportion to the number of points, up to subpolynomial factors.
+Theorem~\ref{th:static} gives the resulting bound for arbitrary fixed FO
+quotients, with no sparsity assumption on their output.
+
+\subsection{Comparison with earlier results}
+The prefix scheme and structural construction come from our earlier work
+on class-independent sparsification~\cite{PW}. Its shared preprocessing
+bound is $O(N^{a+1+\eps})$ for every $\eps>0$.\footnote{For $O(N^{a+14})$ see \doi{10.5281/zenodo.25788535}.
+For $O(N^{a+1+\eps})$ see~\cite[Theorem A]{PW}.}
+Sharing an index still leaves the two costs on the first page if
+the index contains all distances and each new assignment is scanned
+in full. Here the entire binary step takes $N^{1+o(1)}$ time.
+The higher-arity recursion pays for one lower-arity structure per step.
+
+Grohe, Kreutzer and Siebertz~\cite{GKS} established almost linear FO model
+checking on nowhere dense graphs. Schweikardt, Segoufin and Vigny~\cite{SSV}
+obtained constant-delay enumeration on those classes. We use their theorem
+on the \emph{final} graph in Corollary~\ref{cor:enum}. The restricted
+counting procedure used to build that graph is proved below.
+For comparison, van Bergerem and Schweikardt~\cite[Theorem~1]{BS}
+give constant-time grouped counts after almost linear preprocessing
+on effectively nowhere dense classes. Here we allow a varying interval
+in an external order as well as pins, with subpolynomial query time.
+For monadically stable graphs, Dreier et al.~\cite{DEM} proved fixed-parameter
+tractability of FO model checking. The randomized Welzl order algorithm
+of Dreier and Kuske~\cite{DK} gives a model-checking application with
+exponent $3+\eps$. Dreier, M\"ahlmann and Toru\'nczyk~\cite[Theorem~1.1]{DMT}
+obtain this exponent on the broader promise of monadic dependence.
+
+For general monadically stable graphs the reversal theorem of Dreier,
+Gajarsk\'y and Pilipczuk~\cite[Theorem~41]{DGP} gives an \emph{almost}
+nowhere dense host in $O_\eps(n^{4+\eps})$ time. A density estimate in
+terms of the whole host alone permits growing cliques padded by isolates.
+We establish uniform shallow clique exclusions. Le~\cite{Le} studies
+existential-positive interpretations under additional hypotheses, including
+semi-ladder exclusion. We use unrestricted FO. These recent preprints
+serve as comparisons. Appendices~\ref{app:graph} and~\ref{app:structure}
+give the sparse graph arguments and the full structural construction,
+respectively.
+
+\subsection{Conventions}
+A depth-$r$ minor has disjoint connected branch sets of intrinsic radius
+at most $r$, with an edge between the corresponding sets for each required
+adjacency. A graph class is \emph{nowhere dense} if for each $r$ some
+clique is excluded as a depth-$r$ minor throughout the class. We may
+close such a class under subgraphs. Unary colors, also called marks, do
+not enter the edge relation. We write $B_r(x)$ for a closed ball, taking
+distance between components to be infinite.
+
+A \emph{ladder} of length $t$ for $\psi(x,y)$ has lists $a_i,b_i$
+with $\psi(a_i,b_j)$ true exactly for $i\le j$. A class is
+\emph{monadically stable} if every formula with two single variables
+and finitely many extra unary predicates has bounded ladder length
+uniformly over all markings. Equivalently, no FO transduction produces
+all half-graphs. A transduction uses finitely many tagged copies with
+origin links, arbitrary unary marks, and FO definitions of the domain
+and relations on individual vertices. Two marked lists in two copies
+give a half-graph from a ladder. Conversely, thin matched indices to
+fixed copy tags and translate incidence back to a formula on the input.
+Marks on copies translate to one mark per tag. Composition and
+pigeonholing give closure under fixed transductions and finite unions,
+and a domain mark gives closure under induced substructures.
+A copying-free decoder uses the output vertices with equality unchanged.
+
+Elements are indexed. We allow nullary bits, ordered tuples with repeated
+arguments and the empty universe. Relations are bit tables or arbitrary-order
+lists of distinct true tuples. The indexed bit-cost model charges
+polylogarithmic costs for accesses and arithmetic on $O(\log N)$-bit
+indices, and charges for writing outputs and temporary marks.
+
+\section{Local computations on a sparse graph}\label{sec:local}
+
+For Sections~\ref{sec:local}--\ref{sec:quot}, let $G$ be a graph of order
+$m$ from a nowhere dense class with arbitrary marks from a fixed palette.
+Write $Z_m=m+2$. Appendix~\ref{app:graph} proves the following lemma.
+
+\begin{lemma}[Local computation]\label{le:local}
+Fix a quantifier rank budget $q$ and a bound $p_*\ge1$ on the number
+of free variables. Allow distance atoms of threshold at most $d_j$ under
+$j$ quantifiers, where
+\begin{equation}\label{eq:budget}
+ d_q=r_q=1,\qquad d_j=8d_{j+1},\qquad r_j=r_{j+1}+8d_{j+1}
+ \quad(0\le j<q).
+\end{equation}
+Put $d=d_0$, $r=r_0$ and $b=\max\{2d,r+p_*d\}$.
+The following computations take deterministic time $Z_m^{1+o(1)}$
+for fixed syntax.
+\begin{enumerate}
+\setlength{\itemsep}{2pt}
+\item There are disjoint cores $P_c$ partitioning $V(G)$ and induced
+clusters $C_c$ with center $c$ of intrinsic radius at most $3b$.
+With $o(y)$ denoting the center owning $y$, and $w=Z_m^{o(1)}$,
+\begin{equation}\label{eq:cover}
+ B_b(y)\subseteq C_{o(y)},\qquad
+ |\{c:x\in C_c\}|\le w,\qquad
+ |\{o(y):y\in B_b(x)\}|\le w.
+\end{equation}
+Both incidence lists and paths to the centers are available.
+\item A formula becomes a Boolean combination of constants and tests on
+nonempty subtuples, using additional computed marks. A test is false at
+diameter exceeding $d$ and is preserved in any induced restriction
+containing the $r$-balls of its arguments, with the marks frozen. Its
+syntax obeys~\eqref{eq:budget}. Sentences and all answers to a unary
+formula can be evaluated within the same bound.
+\item In a cluster delete the center and the portions still present of
+paths to it from each ancestor center in its intact cluster, each of
+length at most $3b$. The depth and number deleted per step are bounded.
+Formulas with any free names specialized to deleted values translate
+to the remainder with new marks within the same budget.
+\end{enumerate}
+\end{lemma}
+
+When using a local test we explicitly conjoin the pairwise distance
+guards on its declared arguments at its own diameter bound. This leaves
+the bit unchanged in the parent graph and forces the diameter condition
+even on a restriction where some original neighborhoods may be missing.
+Conversely, the marks in the lemma can contain global information.
+Recomputing them after restriction could change the answer.
+
+At a deletion of $S$ from an intact cluster $C$, write $C'=C-S$.
+For surviving $u,v$ the crucial substitution is
+\begin{equation}\label{eq:distance}
+\begin{split}
+ \dist_C(u,v)\le h\quad\Longleftrightarrow\quad&
+ \dist_{C'}(u,v)\le h\\
+ &{}\lor\bigvee_{\substack{s\in S\\0\le j\le h}}
+ \bigl(\dist_C(u,s)\le j\ \land\ \dist_C(v,s)\le h-j\bigr).
+\end{split}
+\end{equation}
+The second line uses old unary distance marks. Deleting a star center, for instance, separates
+its leaves while their old distance-two relation is still needed. The translation is applied \emph{after}
+restricting to the intact cluster. Below a deletion we localize anew.
+
+Throughout the two recursions we keep the original budgets. Formula sizes
+can grow from one level to the next. The bounded depth makes the resulting
+collection of syntax shapes finite on the promise. If a node of order $u$
+has total cluster size at most $C_\delta u^{1+\delta}$, the sum of
+orders $i$ levels below the root is at most
+$C_\delta^i m^{1+i\delta}$, up to a bounded factor for the formula
+branches. This follows by bounding $u^\delta$ by $m^\delta$ each time.
+Empty children can be charged to their clusters. Taking $\delta$ arbitrarily
+small gives almost linear total cost for almost linear local work.
+
+\section{A restricted counting index}\label{sec:count}
+Consider a query $\theta(x_1,\ldots,x_p)$ and a static allowed set $A_j$
+for each free name. Quantifiers still range over the whole current
+structure. Fix an external numbering of its vertices.
+A restriction $\rho$ pins any subset of the names to individual values
+and permits an interval of indices on at most one further name. We seek
+\begin{equation}\label{eq:count}
+ Q(\rho)=\bigl|\{\ba\in\textstyle\prod_j A_j:
+              G\models\theta(\ba),\ \ba\text{ satisfies }\rho\}\bigr|.
+\end{equation}
+The same value may be used for several names. Intervals and pins always
+refer to the original indices, including deeper in a recursion.
+
+\begin{theorem}[Restricted counts]\label{th:count}
+For each fixed FO query, an index for~\eqref{eq:count} can be built in
+$Z_m^{1+o(1)}$ time and space and queried in $Z_m^{o(1)}$ time.
+\end{theorem}
+
+\begin{proof}
+We construct an arithmetic expression for the count, then index the
+only sums of unbounded fan-in. Localize the formula by
+Lemma~\ref{le:local} with $p_*\ge\max(1,p)$. Express the resulting
+Boolean function of local bits $z_i$ by the multilinear polynomial
+\begin{equation}\label{eq:polynomial}
+ \sum_{\alpha:\,f(\alpha)=1}
+    \prod_{i:\alpha_i=1} z_i \prod_{i:\alpha_i=0}(1-z_i)
+       =\sum_T c_T\prod_{i\in T} z_i .
+\end{equation}
+The coefficients can be negative. The advantage is that every monomial
+asks only for \emph{positive} local tests. For example, the number
+of pairs failing a local binary test is the unrestricted product of the
+two set sizes minus the count for that one test. Trying to cover all
+the failing pairs by small clusters would lose locality.
+
+Join free names appearing together in a factor of the monomial, keeping
+even names absent from all factors. Different connected components
+contribute a product of counts because restrictions are coordinatewise.
+Equality of values in different components is permitted. An unconstrained
+name contributes its restricted cardinality.
+
+\paragraph{The sum for a connected component.}
+For a component with tests fix an anchor name $x$. Split assignments
+according to the core of its value. In summand $c$ evaluate the conjunction
+in $G[C_c]$ with $x$ restricted to $P_c$ and other names restricted to
+$C_c$, always retaining their allowed sets. A satisfying assignment in
+the parent places all values within $(p_*-1)d$ of the anchor, by a path
+in the graph of names. The cluster therefore contains all their $r$-balls.
+Conversely, a satisfying assignment in the cluster has the same distance
+bound there by the guards, hence also in the parent. The parent balls
+again lie inside the cluster. Locality proves equivalence in both directions.
+The anchor partition counts each assignment once.
+
+In $C_c$ each name either survives the deletion or has a specified deleted
+value. Split over these alternatives independently. For a fixed value,
+test its static eligibility and keep a singleton factor for the later
+restriction on that name. Translate the conjunction to the child as in
+Lemma~\ref{le:local}, carrying the survivor sets, and recurse with the
+surviving names. A branch with no surviving names calls the sentence
+algorithm. This disjoint sum allows repeated fixed values. It gives an
+expression built from constants, unary sets, products on disjoint name sets,
+bounded signed sums, and sums over clusters.
+
+\paragraph{Marginal arrays.}
+At a gate $g$ store its unrestricted value $v_g$. For each name $x$ at
+that gate store the values $v_g(x=u)$ with only $x$ pinned, and their
+prefix sums on the local list sorted by original index. Missing indices
+contribute zero. At a sum these arrays add with the same coefficients.
+At a product multiply the array in the unique factor containing $x$ by
+the unrestricted values of the others. This needs no division, even at
+a zero factor. Unary sets and singletons have their indicator arrays.
+
+At a cluster sum accumulate one parent array by scanning the local
+arrays. Each summand is supported on its own intact cluster for every
+name, including those fixed by deletion. The cluster incidence lists
+are kept with this gate. In particular there is no parent-length array
+for each child. At bounded depth, the size summation following
+Lemma~\ref{le:local} proves the preprocessing and space bounds.
+All intermediate integers have $O(\log Z_m)$ bits. Even multiplying
+the fixed-arity assignment bound by a polynomial per level for
+intermediate sums gives a polynomial at bounded depth.
+
+\paragraph{Answering a restriction.}
+With no pins, the answer at a gate is its total or one difference of
+prefix sums. With pins, distribute the restriction through signed sums
+and pass to each factor only the conditions on its names. At a cluster
+sum with a pin $x=u$, all summands outside the incidence list of $u$
+vanish. This is a support assertion, independent of cancellations.
+At most $w$ summands remain. Any child without pins stops immediately,
+since the query has at most one interval in all. The bounded expression
+depth and~\eqref{eq:cover} give $Z_m^{o(1)}$ visited gates, each with
+polylogarithmic overhead. This proves the theorem.
+\end{proof}
+
+To enumerate, pin in coordinate order and bisect the interval for the
+next coordinate. Branch only on the exact count of the whole restricted
+query. A positive singleton becomes a pin. Each positive search node
+contains a final answer, and incomparable nodes have disjoint answer
+sets. For $Q$ answers there are $O(1+pQ\log Z_m)$ queries, counting
+also empty siblings. With preprocessing this gives total time
+\begin{equation}\label{eq:list}
+                    (m+1+Q)Z_m^{o(1)} .
+\end{equation}
+No intermediate signed sum is used to reject a branch.
+
+\section{Isolating a coordinate simultaneously in every fiber}\label{sec:iso}
+
+For a marked graph $G$ and a formula $\phi(y;\bx)$ with $k$ parameters,
+put $Y_{\ba}=\{y:G\models\phi(y;\ba)\}$. We need to make a choice from
+each nonempty $Y_{\ba}$ without visiting the $m^k$ potential fibers.
+The order of quantifiers matters. On a four-element set the complements
+of singletons cannot all be met exactly once by the same set. Two distinct
+singletons suffice as a family.
+
+\begin{lemma}[Simultaneous isolation]\label{le:iso}
+For fixed $\phi$, a deterministic algorithm constructs $Z_m^{o(1)}$
+unary sets $\Lcal$ in time $Z_m^{1+o(1)}$, including the time to write them,
+such that
+\begin{equation}\label{eq:isolate}
+ \forall\ba\quad Y_{\ba}\ne\varnothing
+       \ \Longrightarrow\ \exists L\in\Lcal\quad |L\cap Y_{\ba}|=1 .
+\end{equation}
+Parameters can coincide, and the construction takes no parameter tuple
+as input.
+\end{lemma}
+
+\begin{proof}
+First consider up to $s\ge1$ distinct indices in $[0,m)$ with one
+designated. Some single residue class modulo an integer in $[1,H]$,
+where $H=4(1+s\lceil\log_2 Z_m\rceil)$, separates the designated one.
+Otherwise every modulus divides the product of the positive absolute
+differences from it. This product is at most $Z_m^{s-1}$. Yet every
+$\binom Hj$ divides $\operatorname{lcm}(1,\ldots,H)$, since the
+factorial formula for its valuation at a prime $p$ sums at most
+$\lfloor\log_p H\rfloor$ terms in $\{0,1\}$. Hence the least common
+multiple is at least $2^H/(H+1)>Z_m^{s-1}$. It suffices to try the
+$O(H^2)$ residue classes. No large product is computed.
+
+Use Lemma~\ref{le:local} with $p_*\ge k+1$ throughout, even if some
+parameters disappear. An empty graph needs no sets. Localize $\phi$
+and branch over the finitely many truth vectors of the tests omitting
+$y$. For each vector, set every bit involving both $y$ and a parameter
+to zero \emph{before} applying any Boolean operations. The resulting
+unary set $U$ is computable from the unary arrays. For a tuple with
+the chosen vector it agrees with $Y_{\ba}$ outside
+$\bigcup_{i=1}^k B_d(a_i)$.
+
+Greedily choose up to $k+1$ vertices of $U$ mutually farther than $2d$
+apart, stopping early only on exhaustion. Include their singletons.
+If we find $k+1$, at least one avoids all the parameter balls and is
+a solution. Otherwise, writing $T$ for the chosen vertices, we have
+\[
+ Y_{\ba}\subseteq
+ \bigcup_{i=1}^k B_d(a_i)\ \cup\ \bigcup_{v\in T}B_{2d}(v).
+\]
+Since $b\ge 2d$, this fiber meets at most $s=\max(1,2kw)$ cores
+by~\eqref{eq:cover}. For $k=0$ any nonempty fiber already supplied
+a singleton. The bound on occupied cores is used only for analysis.
+
+\paragraph{Inside one core.}
+For each $P_c$ we construct a list of subsets of $P_c$. In addition
+to the vector above, branch on the subset of parameter names whose
+values are in $C_c$. Set to zero the bits involving $y$ and an outside
+parameter. Evaluate the remaining bits involving $y$ on $C_c$, keeping
+their marks, and conjoin membership in $P_c$. On the correct branch
+this gives exactly $Y_{\ba}\cap P_c$. Indeed a mixed test with an
+argument farther than $d$ from $y$ is false by its guard. For every
+other test involving $y$, all required balls lie in
+$B_{d+r}(y)\subseteq C_c$. This argument applies also under negation.
+
+Include singletons of deleted core vertices in the local list.
+For surviving $y$, branch over the inside parameters that were deleted
+and their exact values. Translate off the deletion and apply the lemma
+recursively to the remaining formula, keeping the other parameters free.
+Restrict the returned sets to the surviving core. All these branches
+are finite in number with a uniform bound on the class. A nonempty
+part of a fiber has a deleted solution or the correct surviving branch
+provides an isolating set.
+
+\paragraph{Combining the lists.}
+Give the retained centers distinct indices below $m$ and pad the local
+lists conceptually with empty sets to the maximum length. For each slot
+and each of the residue classes above form the union of the sets in
+that slot over centers in the residue class. Select for the proof an
+occupied core and a slot isolating its part of the fiber. A residue
+class separates this center among all occupied ones. The corresponding
+union isolates a member of the entire fiber. Restriction to disjoint
+cores is essential. With overlapping clusters an unselected region
+could contribute a second solution through a different local choice.
+
+The list length at a node is bounded by the maximum child length plus
+one, multiplied by a bounded factor for branches and
+$O((1+s\log Z_m)^2)$ for the residue choices. There is no factor for
+the number of centers. The bounded depth gives $Z_m^{o(1)}$ sets.
+Each union is written in a scan of the cores. The size summation in
+Section~\ref{sec:local} bounds the total construction time, including
+the unary calls used to form $U$.
+\end{proof}
+
+\section{Materializing a first-order quotient}\label{sec:quot}
+
+A sort is given by a definable domain $D\subseteq V(G)^\ell$ of fixed
+positive width and a definable equivalence $E$ on $D$. A point is an
+equivalence class, and a presentation is a tuple in that class.
+A fixed quotient interpretation can have finitely many disjoint sorts,
+invariant unary predicates, and invariant binary predicates with specified
+argument sorts. Invariance means that changing presentations leaves the
+truth value unchanged.
+
+\begin{theorem}[Static quotient materialization]\label{th:static}
+On colored nowhere dense graphs, a fixed FO quotient interpretation with
+$M$ points and $e$ true ordered binary pairs, counted separately for
+each predicate, can be written deterministically in time
+\begin{equation}\label{eq:materialize}
+                   (m+M+e+1)(m+2)^{o(1)} .
+\end{equation}
+The output includes one presentation for every point, its unary predicates
+and the complete lists of binary pairs in point indices.
+\end{theorem}
+
+\begin{proof}
+Consider one sort. For $1\le j\le\ell$ and $|\bu|=j-1$ put
+\[
+ F_j(z;\bx,\bu)=D(\bx)\ \land\
+   \exists\bv\,\bigl(D(\bu,z,\bv)\land E(\bx,(\bu,z,\bv))\bigr),
+ \qquad |\bv|=\ell-j .
+\]
+These are the feasible next coordinates of the class of $\bx$ after the
+prefix $\bu$. Construct the families $\Lcal_j$ from Lemma~\ref{le:iso}.
+For each $\lambda=(L_1,\ldots,L_\ell)\in\prod_j\Lcal_j$ use the query
+\begin{equation}\label{eq:selector}
+ S_\lambda(\bx)=D(\bx)\ \land\
+ \bigwedge_{j=1}^{\ell}\forall z\,
+ \bigl[(L_j(z)\land F_j(z;\bx,\bx_{<j}))\ \longleftrightarrow\ z=x_j\bigr].
+\end{equation}
+Only $\ell$ temporary marks are needed in this query. Their choices
+number $Z_m^{o(1)}$.
+
+Two selected presentations of the same point for the same $\lambda$
+would have identical feasible sets at their first differing coordinate.
+Their unique marked values there must agree. Conversely, fix any
+presentation of a point as the parameter $\bx$. Starting from the empty
+prefix, choose a mark isolating a feasible value and extend the prefix
+by it. It remains extendible in that class. When the prefix is complete,
+its tuple can replace the initial parameter in every $F_j$ by equivalence.
+It satisfies~\eqref{eq:selector}. The initial presentation is used only
+to prove coverage.
+
+Enumerate~\eqref{eq:selector} using~\eqref{eq:list} and index each
+occurrence by sort, choice and tuple. For each pair of choices in the
+same sort list the answers to
+\[
+ S_\lambda(\bx)\land S_\mu(\by)\land E(\bx,\by).
+\]
+For fixed choices there is at most one such pair per point. Join these
+occurrences. The connected components are exactly the quotient points,
+including isolated occurrences. A least listed tuple in each component
+serves as its output presentation. For a binary predicate $B$, enumerate
+\[
+ S_\lambda(\bx)\land S_\nu(\by)\land B(\bx,\by)
+\]
+for all choices on its two sorts. Each call emits at most the number of
+true pairs of $B$ on the quotient. Transfer to component indices and
+remove duplicates by sorting. Invariance gives soundness and coverage
+of both endpoints gives completeness. Unary predicates require just one
+choice at a time. Empty sorts, identical argument sorts and diagonal
+pairs need no exceptions.
+
+There are subpolynomially many calls of fixed shapes, even counting all
+choice pairs. Each may preprocess afresh. Sorting and dictionary costs
+are polylogarithmic per record since the widths are fixed. Summing
+\eqref{eq:list} proves~\eqref{eq:materialize}.
+\end{proof}
+
+For example, take all pairs $(x,y)$ with $y\in B_1(x)$ and quotient by
+equality of $x$. The feasible sets are $\{x\}$ and $B_1(x)$. Two marks
+can choose different leaves of the same star for its center. The equality
+join identifies the resulting names. Appending $h$ unrestricted
+coordinates multiplies the number of presentations by $m^h$ and leaves
+the number of points unchanged. The proof still applies for any fixed $h$.
+
+\section{What the sparse graph stores}\label{sec:cert}
+
+We next specify the finite descriptions searched by the encoder. There
+are two requirements. Some description must succeed uniformly on the
+input class. Also, a description found by search may succeed on just
+one part of that class. Its outputs on \emph{that part} must still be
+sparse. This second requirement is the reason for including checkable
+restrictions on how points and links are formed.
+
+\subsection{Sorts and certificates}
+On a nonempty input $A$ a description uses FO quotient sorts on tuples
+of elements of $A$. The \emph{real sort} is $A$ with equality.
+A formula on points is always interpreted on presentations and invariant
+under their equivalences. All earlier sorts can thus be substituted into
+later definitions. An \emph{allowed sort} is obtained in a finite sequence
+starting with the real sort, by the following operations.
+\begin{enumerate}
+\item Take a tagged copy, a definable subset, or the image of a definable
+subset of an earlier sort under a definable map.
+\item Form a definable set of pairs of earlier points omitting an
+$s$-by-$s$ rectangle for a fixed $s$. A rectangle has $s$ distinct
+entries in each role and all $s^2$ cross pairs. The two lists may overlap.
+\item Use a definable set of presentations by $k$ earlier points, with
+a definable surjection to the new sort. For fixed $t\ge1$ and
+$k\ge2t-1$, agreement of presentations in any $t$ positions must
+force equality of their images.
+\end{enumerate}
+Here maps, the identifications for pair sorts and the presentations in
+the third operation are part of the specification. For instance, a point
+with many names of width two can be an image of a width-one sort if a
+definable surjection from that sort is given.
+
+\newpage
+Stored data consist of sort tags, unary predicates, and directed binary
+predicates each with a declared omitted rectangle. Sentence bits can be
+stored separately. The \emph{visible structure} has just these data.
+Its graph joins distinct points incident with a stored binary predicate
+in either direction. The \emph{full structure} also has the original
+relations and all defining formulas. A description $P$ proposes a decoder
+in the visible language for each input relation on the real sort.
+
+All required assertions form one effectively constructible FO sentence
+$\OK_P$ on $A$. It checks equivalence on each domain and invariance of
+all tests, totality and functionality of maps on their claimed domains,
+surjectivity and any claimed bijections, all determination rules and
+rectangle exclusions, and the equivalence of the translated decoder to
+each input predicate on every real tuple. In a rectangle test, distinctness
+is tested modulo the appropriate equivalence. Quantification over a point
+is quantification over a presentation in its domain. The test therefore
+requires no quantification over sets or descriptions.
+
+\begin{theorem}[Structural description]\label{th:struct}
+Let $\C$ be a monadically stable class in a fixed finite vocabulary.
+\begin{enumerate}
+\item There is a fixed description passing $\OK_P$ on every nonempty
+member of $\C$.
+\item For \emph{any} fixed finite system of allowed sorts and stored links,
+on the subclass certifying them the joint visible graphs are nowhere
+dense. Each sort has $N^{1+o(1)}$ points. The assertion includes arbitrary
+assignments of a fixed finite number of extra unary marks on the input.
+\item The expansion on any such sorts together with the real elements
+and any fixed finite list of full definable relations is monadically
+stable on that subclass.
+\end{enumerate}
+\end{theorem}
+
+Appendix~\ref{app:structure} proves the theorem. The third assertion
+allows arbitrary marks on the new points simultaneously. This is a
+stronger requirement than allowing the marks which happen to pull back
+to unary predicates of the input. It will allow the lower-arity call
+to see both the old graph and the new slices.
+
+\subsection{Directed pairs in a simple graph}\label{sec:roles}
+Use one base vertex for every point. For each stored predicate $B$
+on sorts $X,Y$ introduce private left copies of $X$ and right copies
+of $Y$ with marks $L_B,R_B$. Match each copy to its base and join the
+left copy of $u$ to the right copy of $v$ for each true $B(u,v)$.
+For base vertices in the specified sorts the decoder uses
+\[
+ \exists l\,\exists r\,\bigl(
+ L_B(l)\land R_B(r)\land E_H(u,l)\land E_H(l,r)\land E_H(r,v)\bigr).
+\]
+The tags enforce the roles, including when $u=v$. Quantifiers of visible
+formulas range over their base sorts. A separate isolated marker bears
+the index of $P$ as a unary tag and carries the sentence bits. The
+new sorts are copies and their matching edges are functional links,
+which omit a $2$-by-$2$ rectangle. The joint assertion of
+Theorem~\ref{th:struct} applies to all these copies and edges together.
+By Lemma~\ref{le:density} below the edge count, hence also the number of
+ordered pairs to materialize, is $N^{1+o(1)}$. Each vertex carries only
+boundedly many marks for fixed $P$.
+
+\newpage
+\paragraph{An equivalence relation.}
+Consider blocks $\{0,1\}$ and $\{2,3\}$ and a true nullary. A block
+is the image of each of its elements and may be presented by any
+ordered pair from it. Store the functional membership predicate.
+Here are the complete graph data for one materialization.
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Mark or edge type & Vertices or unordered pairs\\
+\midrule
+Real bases and block bases & $0,1,2,3$ and $4,5$ respectively\\
+Left and right roles & $6,7,8,9$ and $10,11$ respectively\\
+Index and true nullary & $12$\\
+Base to left & $\{0,6\},\{1,7\},\{2,8\},\{3,9\}$\\
+Base to right & $\{4,10\},\{5,11\}$\\
+Left to right & $\{6,10\},\{7,10\},\{8,11\},\{9,11\}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent
+The map is the identity on the four reals. Two reals are equivalent
+exactly when their walks reach a common block, so the four diagonal
+pairs are recovered as well. The marker records the true bit. This
+description produces forests for equivalence relations of arbitrary size.
+
+\section{Encoding by induced prefixes}\label{sec:prefix}
+
+We now prove Theorem~\ref{th:main}. Order syntactically valid finite
+descriptions by length and then lexicographically. Reserve a separate
+tag for the empty input, whose graph is a marker with the nullary bits.
+On every nonempty finite input a successful description exists even
+without the promise. For an input of size $n$ form successive full
+products by adjoining a real coordinate. An exclusion of size $n+1$
+holds in the real role at each step. Functional projections and unary
+truth predicates on tuple points allow decoding by existentially asking
+for the tuple with the specified coordinates. The integer $n+1$ here
+shows eventual success of the search. On $\C$, part~1 of
+Theorem~\ref{th:struct} bounds the first successful index by a fixed
+constant. This holds also over all induced prefixes, by a domain mark.
+The algorithm uses neither bound.
+
+\subsection{One graph for the whole extension}
+Suppose $H$ encodes the old prefix and $e$ is the next element.
+Form $B$ from $H$ by adding an isolated distinguished vertex for $e$,
+keeping the old domain marked. For a relation $R$ of positive arity $h$,
+include a slice for every nonempty $I\subseteq [h]$. Its value on old
+real arguments in the remaining positions in order is the original
+entry with $e$ in exactly the positions of $I$. A positive-arity slice
+is false off that old real domain. For $I=[h]$ it is a bit.
+For example, the entry $R(e,u,e,u)$ is read from the $\{1,3\}$ slice
+at $(u,u)$. The vocabulary of $B$ has arity at most $\max(2,a-1)$.
+
+When $a=2$, $J=B$ is a graph with additional unary marks and bits.
+When $a>2$, recursively encode $B$ at arity bound $a-1$ \emph{once},
+retaining its actual decoder and vertex map, and let $J$ be that graph.
+In $B$ the enlarged prefix has as domain the old reals and $e$.
+On old tuples use the preceding decoder relativized to the old graph,
+on tuples containing $e$ use the slice indexed by the equality pattern
+with $e$, and on nullaries use the preserved bits. Compose with the
+recursive decoder when present. This gives one interpretation on
+individual vertices of $J$ for the entire step.
+
+Test successive $\OK_P$ through this interpretation until the first
+success. Theorem~\ref{th:static} materializes the translated quotient
+sorts and predicates, and Section~\ref{sec:roles} gives the next $H$.
+Each real presentation is a single known vertex of $J$, so inverting
+the composite map identifies its input index. Record the new base for
+each index and substitute the role formulas into the decoder. Discard
+$J$, the preceding $H$, all temporary marks and all orders. Starting
+from the empty marker, repeat in input order.
+
+\paragraph{Why the recursive promise holds.}
+For a fixed old description, work in the enlarged \emph{input} prefix
+with unary marks for the old domain and the singleton $\{e\}$.
+Relativize all old definitions and certificates to that domain. The
+old real sort is an allowed subset. The graph roles are allowed copies,
+and the marker and new point may use different copies of $\{e\}$.
+The graph, tags and all slices of $B$ are jointly definable on these
+sorts. Theorem~\ref{th:struct}(3) and restriction to the indicated tags
+give monadic stability of these $B$. The empty old prefix gives bounded
+structures. There are only finitely many relevant old indices and thus
+finitely many intermediate signatures and classes on the promise.
+Separate guarantees about the slices and the old graph would not justify
+this application to their union.
+
+\paragraph{Correctness and uniformity.}
+Induct on arity and within an arity on prefix length. The equality
+pattern selects the exact entry, the search test ensures correctness
+on every real tuple, and materialization preserves all visible predicates.
+All procedures terminate on finite inputs. Arity decreases in a recursive
+encoding, graph deletions remove at least one vertex, and full products
+witness termination of the search. Counters can use arbitrary precision
+off the promise.
+
+Apply Theorem~\ref{th:struct}(2) to each possible final index on its
+passing subclass. The maximum of the finitely many clique exclusions
+at each depth gives one nowhere dense class at all depths. Unite the
+palettes with private names where needed. Disjoin the actual decoders,
+guarded by the index tags, including the empty case. This gives one
+copying-free decoder. The encoder supplies its actual branch without
+computing the class-wide cutoff.
+
+\subsection{Time and consequences}
+Normalize tables once in $N^{a+o(1)}$ time, including conversion from
+lists if needed. At any prefix, the bound on the current host follows
+directly from the description on that induced input, independently of
+the preceding host size. This avoids composing a size slack $n$ times.
+The old host and $B$ have $N^{1+o(1)}$ vertices, as does $J$ by the
+lower-arity guarantee. At arity two, adding the isolated vertex leaves
+a nowhere dense class. At larger arities the induction gives the
+corresponding statement for $J$.
+
+For $a=2$ the graph is carried by adjacency lists. Copying these lists,
+reading both new directions of every binary relation and writing all
+marks and bits costs $N^{1+o(1)}$ per prefix. No dense copy of the host
+is made. At higher arity even dense preparation of $B$ takes only
+$N^{a-1+o(1)}$ per prefix by indexed lookups. For each relevant
+intermediate signature there are finitely many possible recursive
+decoders on the promise. Every failed description therefore costs one
+sentence test of one of finitely many shapes. For a passing description
+the numbers $M$ and $e$ in~\eqref{eq:materialize} are both
+$N^{1+o(1)}$ by the structural bound. So the tests and the complete
+rewrite together take $N^{1+o(1)}$ beyond preparation and the one
+recursive call.
+
+Writing $T_a$ for a sufficient exponent up to arbitrary positive slack,
+we obtain
+\[
+ T_2=\max\{2,1+1\}=2,\qquad
+ T_a=\max\{a,2,1+T_{a-1}\}=a\quad(a\ge3).
+\]
+For example a size bound of exponent $1+\delta$ substituted into a time
+bound of exponent $c+\delta$ gives $(1+\delta)(c+\delta)\le c+\eps$
+for $0<\eps\le1$, $c\ge1$ and $\delta=\eps/(3(c+1))$.
+All such substitutions have bounded depth. Logarithmic-bit indices,
+counts, comparisons and deterministic tie breaking fit in the slack.
+Translating a fixed sentence by the returned decoder and applying
+Lemma~\ref{le:local} adds $N^{1+o(1)}$ time. For a dense table of actual
+arity $a$, $n^a\le L$ yields the asserted length bound. This completes
+the proof of Theorem~\ref{th:main}.
+
+\newpage
+\begin{corollary}[Enumeration]\label{cor:enum}
+On every monadically stable class, the answers to each fixed FO query
+can be enumerated without repetition with $N^{a+o(1)}$ preprocessing
+and constant delay in the RAM model.
+\end{corollary}
+\begin{proof}
+Translate the query through the actual decoder and restrict every free
+variable to the real vertices. Apply the enumeration theorem of
+Schweikardt, Segoufin and Vigny~\cite[Corollary~2.5]{SSV} to the final
+colored graph. A \emph{fixed} slack of $1/2$ suffices. Their preprocessing
+therefore costs $N^{3/2+o(1)}$, absorbed even for $a=2$. The translated
+queries range over a finite set on the class. An inverse array for
+$\iota$ converts each coordinate to its original index in one word
+lookup. The bijection on real vertices preserves distinctness and
+completeness. The delay counts word operations for a fixed number of
+indices. It does not charge a constant number of bit writes for
+an arbitrarily long index.
+\end{proof}
+
+\begin{proposition}[Dense bit probes]\label{pr:probe}
+For each $a\ge2$ there is a monadically stable class with one $a$-ary
+symbol on which every exact deterministic encoder for a fixed decoder
+requires $n^a$ input bit probes in the worst case. The same holds for a
+fixed FO sentence, even with free computation between probes.
+\end{proposition}
+\begin{proof}
+The relation is empty or contains a single ordered tuple, allowing
+repetitions. An edgeless graph with a presence bit on a marker and one
+singleton mark per coordinate interprets this promise. One vertex may
+carry several marks. Monadic stability follows from
+Lemma~\ref{le:stablegraph} and transduction closure.
+Run on the all-zero table. If any position goes unread, setting just
+that bit preserves the entire transcript and output. The decoded
+structures would have to be both empty and nonempty in that relation,
+which is impossible even up to isomorphism. The sentence asserting
+existence of a tuple gives the same contradiction. A scan suffices
+on this promise. For a simple graph in upper-triangular storage,
+the analogous empty-versus-one-edge promise forces $\binom n2$ probes.
+\end{proof}
+
+This is a worst-case statement over classes. It leaves room for
+subpolynomial overhead in time and gives no lower bound beyond the
+number of table bits. The cubic sum in the introduction was a cost of
+two particular operations.
+
+\paragraph{Finite checks.}
+The accompanying program compares the counting index, the selected
+presentations and their joins with direct evaluation on small structures.
+It also tests two constructions of covers, deletion translations,
+slice transport and the marked graph in Section~\ref{sec:roles}.
+Separate finite checks concern majority matrices, support partitions,
+component intersections and the probe adversary. Some of the test
+oracles intentionally list all tuples. The prefix tests use specified
+finite descriptions, including the full-product construction. The
+general search, the uniform asymptotic estimates and the elementary
+extension arguments below are proved mathematically.
+
+\clearpage
+\appendix
+\renewcommand{\thesection}{\Roman{section}}
+\section{Sparse graph algorithms without class parameters}\label{app:graph}
+
+We prove Lemma~\ref{le:local} and the stability fact used in Appendix~II.
+
+\subsection{Density of shallow minors}
+\begin{lemma}\label{le:density}
+For each fixed $R$ and every $\eta>0$, every depth-$R$ minor on $u$
+vertices of a member of a nowhere dense class has $O_\eta(u^{1+\eta})$
+edges, uniformly over that class.
+\end{lemma}
+\begin{proof}
+A depth-$s$ minor of a depth-$R$ minor lifts to depth at most
+$R+(2R+1)s$ by routing the branch paths through the radius-$R$ sets.
+It suffices to prove the assertion at depth zero.
+
+Write $\rho$ for the edge-to-vertex ratio. A cut retaining at least
+half the edges, followed by deletion of vertices of degree less than
+$D=\lfloor\rho/2\rfloor$, leaves a nonempty bipartite graph when
+$D\ge 2t$, for a fixed $t\ge3$. Indeed deleting every vertex would
+remove fewer than $Du$ edges. Denote the smaller side by $A$, the larger
+by $B$. Each vertex in $B$ chooses $D$ neighbors. A pair in $A$ is
+rich if at least $t^2$ vertices choose it together. A rich clique of
+order $t$ gives a subdivision of $K_t$ with paths of length two by
+greedily assigning distinct witnesses. Otherwise every chosen $D$-set
+has at least $\binom D2/\binom t2$ nonrich pairs, by counting its
+$t$-subsets.
+
+Keep elements of $A$ independently with probability $1/D$, forming $U$.
+For each vertex of $B$ the probability that exactly a nonrich pair
+survives among its choices is at least
+\[
+ \frac{\binom D2(1-1/D)^{D-2}}{D^2\binom t2}
+       \ \ge\ c_t=\frac1{16\binom t2}.
+\]
+Here $(1-1/D)^D\ge1/4$ for $D\ge2$, by monotonicity.
+Keep one witness per distinct resulting pair. This forms a graph $F$
+on $U$ whose length-two subdivision occurs in the original graph.
+A witness serves only one pair and each nonrich pair has fewer than
+$t^2$ witnesses. With $\gamma=c_t/(2t^2)$,
+\[
+ \mathbb E\bigl[|E(F)|-\gamma D|U|\bigr]
+ \ \ge\ 2\gamma|B|-\gamma|A|\ \ge\ \gamma |B|.
+\]
+By Markov's inequality the event $|U|>2|A|/(\gamma D)$ contributes
+at most $\gamma |B|/2$ to this expectation, since $|E(F)|\le |B|$.
+Thus some nonempty $F$ has density at least $\gamma D$ and order at
+most $2u/(\gamma D)$.
+
+Suppose the initial density is at least $u^\eta$. Fix an integer
+$p>1/\eta$ and take $t$ beyond the clique exclusion at depth $2^p$.
+For $u$ large, through any of the first $p$ reductions the density
+remains at least a positive constant times the initial $u^\eta$,
+and the order shrinks by a factor at least a constant times $u^\eta$.
+Completing all $p$ reductions would leave fewer than one vertex.
+A rich clique must therefore occur. Substituting the successive
+subdivisions multiplies lengths and gives paths of length at most
+$2^p$, hence a forbidden shallow clique minor.
+\end{proof}
+
+\subsection{Orders and covers}\label{sec:orders}
+Write $W_s(x)$ for the vertices $c$ reached from $x$ by a path of length
+at most $s$ with minimum $c$, including $x$. We give two deterministic
+constructions of an order with $\max_x|W_s(x)|=Z_m^{o(1)}$ in time
+$Z_m^{1+o(1)}$ for fixed $s$.
+
+\paragraph{Directed augmentation.}
+Orient the edges from earlier to later in a minimum-current-degree
+deletion sequence. The maximum outdegree is $Z_m^{o(1)}$ by
+Lemma~\ref{le:density} on induced subgraphs. Given $D_i$, retain its
+arcs, add $u\to w$ for $u\to v\to w$, and join distinct out-neighbors
+of any $v$ by an arc. For the latter proposals orient the simple graph
+of proposed pairs by minimum-degree deletion. Both directions may coexist,
+loops are discarded, and all proposals use $D_i$.
+
+Each arc after $i$ rounds has a path in $G$ of length at most $2^i$
+split into two nonempty consecutive pieces of vertices. Each vertex
+of the first piece reaches the first endpoint in at most $i$ directed
+steps of $D_i$, and similarly for the second. This holds for an initial
+edge. In a transitive concatenation through $v$ assign the central
+pieces formerly assigned to $v$ to the last endpoint via its arc from
+$v$. For an out-neighbor pair reverse the first path, and assign the
+central pieces through $v$ to the two endpoints with just one switch.
+A shared $v$ may go to either side in this last case. Erasing loops
+keeps a subsequence with the same split property and both endpoints.
+In particular paths for new pairs in round $i+1$ use reachability
+within $i+1$ steps in the \emph{old} $D_i$.
+
+Suppose $D_i$ has subpolynomial outdegree. Its outgoing reachability
+lists of this length, including the source, have length bounded by
+$K=Z_m^{o(1)}$. Fix any subset $U$ of possible endpoints. Independently
+assign each graph vertex a uniform member of its list intersected with
+$U$, if possible. For each $u\in U$ assigned to itself, take the vertices
+reachable from $u$ in at most $2^{i+1}$ edges entirely among vertices
+assigned to $u$. These are disjoint branch sets of that intrinsic radius.
+For each proposed pair inside $U$, fix a split path. With probability at
+least $K^{-(2^{i+1}+1)}$ every vertex of the path, including its endpoints,
+gets the prescribed assignment. The pair is then an edge of the minor.
+Linearity of expectation and Lemma~\ref{le:density} bound the number of
+proposed pairs on $U$ by $|U|Z_m^{o(1)}$. Allowing the roots themselves
+to participate in the assignment handles paths that traverse other roots.
+Thus the new orientation has subpolynomial outdegree. The transitive
+arcs add at most the square of the old maximum outdegree per tail.
+This proves the induction. The random assignments are used only in the
+estimate. Scanning two-arc walks and pairs of out-neighbors, sorting
+and maintaining the degree queue all take almost linear time per round.
+
+After $s$ rounds the endpoints of every original path of length at most
+$s$ have a common out-neighbor on the path, counting each endpoint as
+its own neighbor. Indeed, orient the edges of the current path along
+available arcs. A two-edge segment other than one directed into its
+middle can be shortened to one edge in the next round. If none exists,
+the path is already a singleton, an edge, or two edges directed into
+their middle. Successive shortenings use a subsequence of the path and
+take at most $s$ rounds.
+
+Order the underlying graph of the final augmentation by reverse
+minimum-degree deletion. If its directed maximum outdegree is $\Delta$,
+each vertex has at most $2\Delta$ earlier neighbors by averaging.
+If $c\in W_s(x)$, the common out-neighbor $z$ on the witnessing path
+lies in the closed outgoing list of $x$. Either $c=z$ or $c$ is an
+earlier neighbor of $z$. Hence
+$|W_s(x)|\le(\Delta+1)(2\Delta+1)$.
+
+\paragraph{Truncated elimination.}
+A graph realized by paths of lengths $1$ through $h$ with disjoint
+interiors avoiding its branch vertices belongs to a nowhere dense
+class for fixed $h$. A depth-$j$ clique model in it lifts to depth at
+most $h(j+1)$ by assigning the interiors of connecting paths to one
+endpoint branch. Such graphs on $u\le m$ branch vertices consequently
+have $u Z_m^{o(1)}$ edges, and their clique order is bounded.
+
+For $\varnothing\ne U\subseteq V(G)$ and $v\in U$ let $f_j(v,U)$ be
+the maximum size of a family of paths of lengths $1$ through $j$ from
+$v$ to $U\setminus\{v\}$, disjoint except at $v$ and internally off $U$.
+We claim
+\[
+                    \sum_{v\in U} f_j(v,U)\le |U|Z_m^{o(1)}.
+\]
+Take a maximal system of paths of length at most $2j$ with distinct
+unordered pairs of endpoints in $U$ and disjoint interiors off $U$.
+They realize a simple graph $F$ on $U$. Let $S$ be $U$ together with
+their interiors, so $|S|\le |U|+(2j-1)|E(F)|\le |U|Z_m^{o(1)}$.
+Choose a maximizing family for each $v$ separately and trim each path
+at the first subsequent vertex of $S$. At an interior vertex of a
+trimmed path all origins using it internally form a clique in $F$.
+Two such origins can be joined through it off $S$ in at most $2j$
+steps, so a missing pair would contradict maximality. Each origin
+uses the vertex at most once. Thus internal congestion is bounded,
+and an unordered endpoint pair occurs at most twice. Greedy selection
+keeps a constant fraction of the trimmed paths with distinct pairs and
+disjoint interiors. The edge bound on branch set $S$ proves the claim.
+
+Eliminate vertices from last to first in the desired order. With $U$
+still alive let $D_j(v)$ consist of the other alive vertices reachable
+in at most $j$ edges through eliminated interiors. In a trial with
+$K=1,2,4,\ldots$ set
+\[
+ T_0=0,\qquad T_j=\min\{m,K(1+T_{j-1})^{j-1}\}
+                              \quad (1\le j\le s).
+\]
+Eliminate the first indexed $v$ with $|D_j(v)|\le T_j$ for every $j$.
+If none exists, restart with doubled $K$.
+
+From an eliminated vertex the number of possible alive endpoints of
+paths of length at most $j-1$ through eliminated interiors is at most
+$(1+T_{j-1})^{j-1}$. Jump to the first subsequent vertex eliminated
+later than the current vertex, counting alive vertices as later than
+all eliminations. Each jump is among the choices in $D_{j-1}$ at
+the current vertex's removal. There are at most $j-1$ jumps.
+A maximal disjoint family from $v$ meets every eligible path after
+$v$ in one of at most $jf_j(v,U)$ vertices. From such a contact the
+suffix bound applies, also for a zero-length suffix at an alive point.
+Consequently
+\[
+             |D_j(v)|\le j f_j(v,U)(1+T_{j-1})^{j-1}.
+\]
+If $A\ge1$ bounds all the above averages of $f_j$ uniformly for $j\le s$,
+at most $jA|U|/K$ vertices fail test $j$ (a capped test cannot fail).
+Thus $K>A\sum_{j=1}^s j$ suffices throughout a trial. Since
+$A=Z_m^{o(1)}$, all tried thresholds are subpolynomial. On arbitrary
+inputs $K\ge m$ suffices.
+
+Store shortest lengths up to $s$ through eliminated interiors in
+balanced dictionaries on alive pairs. Initialize with edges. When
+removing $v$, relax each pair of current neighbors by the sum through
+$v$ if at most $s$, then remove its row and column. A newly permitted
+path splits at $v$ and a concatenation simplifies, proving the invariant.
+Maintain the $s$ row counts and an ordered set of eligible indices.
+Only the neighbors' rows change. Each removed pivot is eligible, so a
+trial, even a failed one, costs
+$O_s((m+|E(G)|+m(1+T_s)^2)\polylog Z_m)$.
+There are $O(\log Z_m)$ trials. Successive record minima on a witnessing
+path give $|W_s(x)|\le(1+T_s)^s$ by the same jump argument.
+
+\paragraph{From the order to disjoint cores.}
+Use $s=3b$. From each $c$ run breadth-first search to depth $3b$
+in the subgraph on vertices at least $c$. The reached list is exactly
+$C_c=\{x:c\in W_{3b}(x)\}$. Store predecessors and distances on this
+list only. Time stamps avoid clearing a graph-length array for each
+search. Each adjacency list is scanned at most $w=\max_x|W_{3b}(x)|$
+times. Inducing the clusters by membership tests has the same bound
+up to logarithmic factors. For each $y$ take $o(y)=\min B_{2b}(y)$
+and $P_c=\{y:o(y)=c\}$. A shortest path to the minimum stays in that
+ball, so the minimum can be read from the searches reaching $y$ within
+$2b$ steps. Discard empty cores and their clusters.
+For $x\in B_b(y)$ the path from $o(y)$ to $y$ followed by one from
+$y$ to $x$ stays in $B_{2b}(y)$ and has length at most $3b$. Thus
+$o(y)\in W_{3b}(x)$, proving both ball assertions of~\eqref{eq:cover}.
+The center lies in its cluster even if it is not in its core.
+The same search with radius $2b$ and owners $\min B_b(y)$ gives the
+usual radius-$2b$ cover of $b$-balls.
+
+\subsection{Why deletion stops after boundedly many steps}\label{sec:descent}
+\begin{lemma}\label{le:descent}
+For nested clusters of intrinsic radius at most $R$, apply the
+center and path deletions of Lemma~\ref{le:local} using paths of length
+at most $R$. Run lengths are bounded on a nowhere dense class for fixed $R$.
+\end{lemma}
+\begin{proof}
+Let $c_i$ be the centers and $P_{ij}$ the simple paths from $c_i$ to
+$c_j$ for $i<j$. For $i<j<k<l$, $P_{ij}$ and $P_{kl}$ are disjoint
+by nesting and deletion at step $j$. Suppose there are arbitrarily
+long runs. Finite Ramsey thinning on sets of at most four indices gives
+arbitrarily long sublists of one path length, on which equalities
+between positions on two paths depend only on the order and coincidences
+of the indices. There are only finitely many tables, so one table
+works for unbounded lengths.
+
+If a position has the same vertex for two values of one index while
+the other is fixed, it is constant in that index throughout the table.
+It cannot be constant in both indices, by comparison through a common
+later column and disjointness on separated pairs. In an equality between
+positions on different paths, vary an index occurring on only one side
+inside its order gap. That position must be constant in the varied
+index. We may use any needed gaps in a longer realization of the same
+table.
+
+Take row indices from the first half and column indices from the second.
+On each path stop at the first position depending only on the column
+and start at the last preceding position depending only on the row.
+The two endpoints of the original path ensure these positions exist.
+Every interior position depends on both indices. The variation argument
+shows that the new interiors are private to their cells, including
+disjointness from all other endpoints. Row endpoints are distinct
+across rows and column endpoints across columns. A row and a column
+endpoint differ by simplicity of their common path. These subpaths
+give subdivisions of arbitrarily large complete bipartite graphs.
+
+In a square array make one branch per diagonal path, adding to it the
+interiors of the other paths in its row. These branches have radius
+at most $R$ about the row endpoints and are pairwise adjacent.
+This contradicts the depth-$R$ clique exclusion.
+\end{proof}
+
+Predecessor lists supply all paths. At step $j$ at most
+$1+(j-1)(R+1)$ vertices are deleted. Local indices test which path
+vertices remain. At least the center disappears on every input.
+
+\subsection{Localization and evaluation}\label{sec:logic}
+At depth $j$ a test on a nonempty list of names must be preserved in
+induced restrictions containing their $r_j$-balls, with marks frozen.
+Truth must imply diameter at most $d_j$. We keep declared names even
+if simplification removes one from the internal formula.
+
+Induct upwards from atoms to express the formula at depth $j$ as a
+Boolean combination of constants and such tests. The atomic case
+uses $r_j\ge d_j$. For an existential, put the child combination in
+disjunctive normal form. In each clause pull out signed tests omitting
+the witness $z$. Put $e=d_{j+1}$ and $f=r_{j+1}$, and let
+$x_1,\ldots,x_l$ be the other names in tests involving $z$.
+We describe the two ways in which a witness can occur.
+
+\paragraph{Near a named argument.}
+If $\dist(z,x_i)\le e$, branch on the exact set $J$ of indices $h$
+with $\dist(x_h,x_i)\le2e$ by separate signed distance tests.
+Every underlying test on $z$ mentioning an excluded argument is false
+by diameter. Substitute this value before taking its sign.
+On the retained arguments form one test consisting of the positive
+distance guards to $x_i$ and the existential with its guard to $x_i$
+and remaining signed tests. Its true tuples have diameter at most
+$4e$. The guards are preserved, and all possible witnesses and their
+$f$-balls survive since $e+f\le r_j$. This proves locality, including
+when a guard fails.
+
+\paragraph{Far from every named argument.}
+Set all mixed bits involving $z$ to false. The remaining condition
+$P(z)$ is unary, possibly constant, and is obtained from the local
+unary child arrays. For $l=0$ take the nonemptiness bit of $P$.
+Otherwise greedily choose up to $l+1$ vertices of $P$ mutually farther
+than $2e$ apart. With $l+1$ choices a far witness always exists.
+On earlier exhaustion the $2e$-balls cover $P$. For each chosen $v$
+mark $B_v=P\cap B_{2e}(v)$ and $C_v=B_{3e}(v)$.
+Branch on the exact set $J$ of indices with $x_h\in C_v$. The other
+arguments are automatically far from $B_v$. For $J=\varnothing$
+use nonemptiness of $B_v$. Otherwise take a test on the retained
+arguments requiring membership in $C_v$ and some $z\in B_v$ farther
+than $e$ from each. A true tuple has diameter at most $6e$. When
+the membership guards hold all candidates are within $5e$ of every
+retained argument. The prescribed balls preserve the candidates and
+the short distance tests. This proves locality of the test. Disjoin
+over centers and branches.
+
+All new guards fit~\eqref{eq:budget}, and each retained existential
+occupies its original level. The number of names along a branch is
+bounded by the initial free arity plus $q$, after renaming bound
+variables. The greedy operations use boundedly many single-source
+searches and scans. In particular no loop over free assignments is
+part of localization.
+
+\paragraph{Deletion and unary calls.}
+Split each quantifier between the remaining domain and the separate
+choices in the deletion set $S$. Record all data on $S$ and adjacencies
+to its elements by bits and unary marks. Distances to deleted endpoints
+are handled by breadth-first searches in the intact cluster. For two
+survivors use~\eqref{eq:distance}. A short path either survives or hits
+some $s\in S$, and concatenating the old paths through $s$ proves the
+converse. Specializing free names works by the same substitutions.
+Removing quantifiers can only move tests to more permissive levels.
+
+To compute a requested local unary array, partition its argument by
+the cores. For an argument in $P_c$, restriction to $C_c$ is valid
+by~\eqref{eq:cover}. Translate through the deletion. Evaluate a general
+unary query on the child for surviving arguments and one sentence
+there per deleted core argument, retaining only the desired entries.
+The recursive calls are on smaller graphs. Within a node process the
+requests for unary child tests in syntactic dependency order. After
+localization, sentences consist of constants and unary queries require
+only Boolean operations on arrays of local tests. The empty domain
+uses the ordinary empty quantifier rules. This proves correctness by
+induction on graph size. Lemma~\ref{le:descent} with $R=3b$ and the
+size summation of Section~\ref{sec:local} give all claimed time bounds.
+This completes Lemma~\ref{le:local}.
+
+\begin{lemma}\label{le:stablegraph}
+Every nowhere dense graph class is monadically stable.
+\end{lemma}
+\begin{proof}
+Suppose a formula with two single variables and finitely many marks has
+unbounded ladders. Localize and thin the matched indices to constant
+unary answers on each side, fixing the bounded syntax and constant bits
+by pigeonholing. All pairs at distance greater than $d$ have a common
+default bit. For default zero, the upper triangle is near, with the
+first row and last column as hubs. For default one, the strict lower
+triangle is near. Use the last row and first column as hubs and discard
+the first and last matched indices. In either case all retained vertices
+are within $3d$ of one hub. Restrict to its $(3d+r)$-ball, preserving
+the localized combination including the frozen marks.
+
+Make the deletion of Lemma~\ref{le:descent} in that ball. Discard matched
+indices touching deleted vertices. Rows are distinct and columns are
+distinct, so this costs at most twice the deletion size. Translate the
+combination to the remainder and repeat with the original budgets.
+For any fixed number of steps the syntax, palette and losses are bounded
+apart from thinning by bounded factors. Arbitrarily long initial ladders
+therefore allow arbitrarily long runs at fixed radius $3d+r$, a
+contradiction.
+\end{proof}
+
+\clearpage
+\section{The structural description theorem}\label{app:structure}
+
+We prove Theorem~\ref{th:struct}. Two difficulties arise in replacing a
+relation by a sparse collection of binary links. A relation can contain
+arbitrarily large rectangles, and its obvious tuple sort can be too
+large. The proof first shows why the three allowed operations keep
+point supports small. It then separates exceptional pairs, which can
+be stored, from pairs that vary freely. In the latter case a majority
+profile lowers a finite rank. The main step proves that the lower-rank
+relations determine the original answer away from finitely many
+exceptional pair tests.
+
+\subsection{Types, ladders and independent products}\label{sec:types}
+For each singleton-pair formula in each finite unary expansion choose
+a ladder bound valid on $\C$. Let $\Gamma$ be the countable theory
+expressing these bounds for \emph{finite} marks. More precisely, for
+every vector of finite lengths replace each new unary predicate by
+membership in a list of that length, universally quantify the lists and
+forbid the corresponding ladder. Include empty lists. The same ladder
+bound is used for all lengths. We work with nonempty models and may add
+certification sentences when considering a passing subclass. A fixed
+supply of extra arbitrary input marks can first be included in the
+underlying language, since the expanded class is still monadically stable.
+The finite marks in the scheme are then additional.
+
+The full language includes any finitely many specified interpreted
+sorts. We work with these by translation on representatives, using
+tags to allow empty sorts. An elementary submodel contains the points
+represented by its tuples. A point uniquely definable over the submodel
+lies in it, as does every member of a finite definable set over it,
+by elementarity and counting to the size of that set.
+
+We recall the elementary model-theoretic tools used here. The complete
+type of a tuple over a set consists of all formulas true of it with
+parameters there. If a marginal of a type is realized, the other
+coordinates can be added in an elementary extension. Each finite
+conjunction with the missing variables existentially quantified holds
+by equality of the marginal types. Compactness applied to the elementary
+diagram gives the extension. The same argument joins two elementary
+diagrams over tuples having equal complete types. All the constructions
+below use countable data and can be kept countable by closing under
+witnesses, including representatives of interpreted points. To shrink
+a pair $M\preccurlyeq B$, name $M$ by a predicate first. The assertions
+of existence of witnesses in the predicate for existential formulas
+over it preserve elementarity of the intersection. We use ordinary FO
+compactness, elementary chains, finite Ramsey theory and the ultrafilter
+lemma.
+
+\begin{lemma}[Tuple ladders]\label{le:tuples}
+In models of $\Gamma$ every fixed formula with two nonempty tuple
+blocks, any fixed number of parameters and any fixed finite number
+of finitely interpreted marks has a uniform ladder bound. The same
+holds on interpreted sorts by translation, with the extra finite marks
+on the real domain.
+\end{lemma}
+\begin{proof}
+It suffices to consider real tuples. Parameters may be named by singleton
+marks. If the claim fails, minimize total block length over such failures.
+The singleton case is excluded by $\Gamma$. Transpose and reverse both
+lists if necessary so the columns have form $(b_j,z_j)$ with $z_j$
+a single element and $b_j$ nonempty. Write $a_i$ for the rows. By
+Ramsey thinning the value of $\phi(a_i,b_j,z_l)$ for distinct indices
+depends only on their ordering, with the same table for arbitrarily
+long lists.
+
+Two permutations differing by an adjacent exchange have equal values.
+Otherwise keep the third index fixed at the appropriate extreme and
+interleave indices of the other two blocks. This gives unbounded
+ladders of smaller total length, with the fixed block as parameters.
+Strict inequalities and reversed patterns give the same conclusion
+by interleaving in the desired order. Hence all six values agree,
+say with $e$. Interleave disjoint row and column index sets and mark
+the $z_j$ of the retained columns. On $(a_i,b_j)$ the existence of a
+marked $z$ with $\phi(a_i,b_j,z)\ne e$ is equivalent to
+$\phi(a_i,b_j,z_j)\ne e$, since all other column indices give $e$.
+This is again an unbounded ladder on shorter blocks, a contradiction.
+\end{proof}
+
+\paragraph{Products over a model.}
+Over $M$ every type realized in an extension is finitely satisfiable
+in $M$ by elementarity. Choose an ultrafilter on tuples of $M$ containing
+the traces of its formulas. For bits, an ultrafilter limit is the
+unique value taken on a large set.
+
+A bit matrix with bounded ladders has commuting iterated ultrafilter
+limits. If the row-outer limit were $e$ and the column-outer limit
+$1-e$, choose a row of inner limit $e$ taking $1-e$ on all earlier
+columns, then a column of inner limit $1-e$ taking $e$ on all rows
+chosen so far. These choices require only finite intersections of
+large sets and build arbitrarily long ladders, interleaving if the
+bits are reversed. Moreover the limiting row profile is a Boolean
+function of finitely many rows. Otherwise, for each finite row set
+choose two columns agreeing there but having opposite prescribed limit
+bits. An ultrafilter on finite sets containing all upper cones induces
+two column ultrafilters agreeing at every row. Commutation contradicts
+the two different limit bits.
+
+Define the product of types over $M$ by taking the iterated limits of
+their formulas on $M$. Finite intersection gives consistency. For two
+factors the limits commute by Lemma~\ref{le:tuples}. Moving a factor
+innermost shows that only its type matters. For several factors the
+integrated suffix is a Boolean combination of finitely many instances
+over $M$ by finite determination applied successively. Hence adjacent
+factors can still be commuted. Grouping consecutive factors amounts to
+using the iterated ultrafilter on their cartesian product. This proves
+associativity, symmetry and independence of all ultrafilter choices.
+Products respect marginals and definable maps over $M$ by substitution.
+
+Write $u\ind_M v$ when the joint type is the product of its marginal
+types. Equivalently, $\tp(u/Mv)$ is finitely satisfiable in $M$.
+Indeed an ultrafilter realizing these traces against $v$ gives the
+product, since at rows of $M$ the inner type can be evaluated at $v$.
+Conversely the outer limit supplies the finite witnesses. In particular
+an outside point, meaning a point outside $M$, is dependent on itself.
+Its ultrafilter avoids every finite set, so two product copies are
+distinct. Arbitrarily many jointly independent copies can be realized
+by compactness, retaining a specified realization of their first
+marginal.
+
+\paragraph{Obtaining independent entries from finite configurations.}
+We will use the following form of the indiscernible sequence argument.
+Suppose hereditary requirements on indexed sublists are possible on
+arbitrarily long lists, also for each finite part of a scheme.
+Include any auxiliary choices as functions of indices or index pairs
+and add witness functions for existential formulas, iterating in the
+enlarged language. For a finite part of the indiscernibility scheme,
+finite Ramsey thinning makes the truth values on increasing index
+tuples constant. Compactness yields an indiscernible list with an
+initial block of order type $\omega$ and as many later positions as
+needed. The hull $M$ of the initial block under the functions is
+elementary in the reduct.
+
+For later indices $p<q$, a tuple of terms at $p$ is independent over
+$M$ of a tuple of terms at $q$. To witness any finite part of the type
+replace $p$ by an initial-block index after all indices in the finitely
+many parameter terms. Indiscernibility gives finite satisfiability.
+A term distinct across indices, or a pair term distinct on disjoint
+pairs, is outside $M$ at those later positions. Equality to an earlier
+term would force the same equality on disjoint later choices.
+
+\subsection{A single supporting component}\label{sec:support}
+\begin{lemma}\label{le:alternative}
+For real blocks $a\ind_M b$ and one real element $z$,
+either $(a,z)\ind_M b$ or $a\ind_M(b,z)$.
+\end{lemma}
+\begin{proof}
+Use juxtaposition for actual joint types and a dot for products.
+If both alternatives fail, the actual triple type differs from each
+of $(az)\cdot b$, $a\cdot(bz)$ and $a\cdot b\cdot z$, since the last
+would imply both alternatives. Conjoin distinguishing formulas to get
+$\psi$ over $M$ true at the triple and false in all three products.
+
+Take jointly independent copies $a_i,b_j$ of the marginals. For each
+cell extend the fixed grid by $z_{ij}$ giving the original triple
+type at $(a_i,b_j)$ in product with all other row and column blocks.
+The marginal on the grid is the prescribed one, so this is possible
+successively in elementary extensions, without imposing conditions
+between witnesses. According as neither, one, or both indices differ,
+$\psi(a_k,b_l,z_{ij})$ is true precisely at $(k,l)=(i,j)$.
+Marking $z_{ij}$ for $i\le j$ and asking for a marked witness violates
+Lemma~\ref{le:tuples}.
+\end{proof}
+
+Dependence is consequently an equivalence relation on outside real
+elements. Indeed independent endpoints cannot both depend on a third.
+Call the classes \emph{components over $M$}. A tuple has product type
+across different components. First take one representative from each.
+For at least three representatives split all but the last into two
+nonempty independent blocks by induction. Lemma~\ref{le:alternative}
+attaches the last to one side, and induction within that enlarged
+block finishes the argument. To add a further entry of an already
+represented component, separate its block from all others. Attaching
+the new entry to the opposite side would make it independent of its
+own component. Entries in $M$ are fixed throughout.
+
+\begin{lemma}[Support]\label{le:support}
+Every outside point of an allowed sort is definable over $M$ from a
+finite real tuple in a single component. This supporting component is
+unique. Tuples of allowed points with disjoint supports are independent,
+and independent outside points have different supports.
+\end{lemma}
+\begin{proof}
+Definitions from two different components would imply independence
+from self. Existence is immediate on reals and passes to subsets, copies
+and definable images. In a pair sort, outside entries with different
+supports would be independent. Taking arbitrarily many product copies
+of both marginals gives a rectangle, since every cross pair has the
+original type and entries within each role are distinct. Entries in
+$M$ may be used freely.
+
+For the list operation, group the real defining data of the $k$
+entries by component. These blocks are jointly independent. If two
+subfamilies define the point, so does their intersection. Indeed, write
+the two partial definitions as $f(a,b)=g(a,c)$ with common blocks $a$.
+By finite satisfiability replace $b$ by $b_0$ in $M$ preserving
+definedness and equality with the right side, since $b\ind_M(a,c)$.
+Then $f(a,b_0)$ suffices. Any $t$ positions determine the point by a
+partial definable map, obtained by quantifying the other entries.
+If one component accounts for at least $t$ positions, it suffices.
+Otherwise omitting any one component leaves at least
+$k-(t-1)\ge t$ positions, including entries in $M$. Intersecting these
+determining subfamilies would put the point in $M$.
+
+Disjoint supports give independence by definable images. Conversely
+suppose outside points $u,v$ are independent. Enlarge each marginal
+to include a defining real block from its supporting component and
+take the product of the enlarged types. Realize this product keeping
+$u,v$ fixed, by the marginal property. Within each new block its real
+pair types over $M$ are preserved, so it still lies in one component
+and defines the indicated point. Uniqueness identifies its support.
+Independence across the new blocks forces different components.
+\end{proof}
+
+\begin{proposition}[Joint sparsity]\label{pr:joint}
+In all models of the theory certifying a fixed finite system of allowed
+sorts and stored links, the joint visible graphs exclude a clique of
+bounded order at each fixed depth.
+\end{proposition}
+\begin{proof}
+A path of stored links outside $M$ cannot change support. Indeed a
+link between points of different supports, oriented in its stored
+direction, yields arbitrarily large rectangles by the product argument.
+Suppose depth-$r$ clique minors exist in arbitrarily large orders.
+Choose centers and for increasing pairs choose simple paths of length
+at most $2r+1$ inside the two branches and a connecting edge. Paths
+on disjoint pairs are disjoint. Thin to fixed center tags, lengths and
+path tags, and apply the sequence construction of Section~\ref{sec:types}
+with internal positions as functions of pairs. At two later indices
+the centers are independent outside $M$ and every internal vertex is
+outside $M$. This contradicts the path assertion and
+Lemma~\ref{le:support}.
+\end{proof}
+
+\subsection{Two freely varying coordinates}\label{sec:free}
+A parameter-free full binary formula on two specified sorts is
+\emph{small} if it omits some fixed square rectangle throughout the
+theory. A complete pair type over the empty set is \emph{free} if it
+contains no small formula. A free pair can still interact with all the
+other coordinates of a tuple. The point of this subsection is to make
+two coordinates vary while fixing \emph{all} those others, without
+having to choose the two positions in advance.
+
+A pair type is free exactly when it can be realized by independent
+outside points over some elementary submodel. One direction follows
+by taking products. For the other, every finite conjunction in the
+type has arbitrarily large rectangles. Pair the two lists by index,
+requiring distinctness within each role and all cross instances of
+the conjunction. Apply the sequence construction of
+Section~\ref{sec:types} and take a row and column at distinct later
+indices over the first-block hull. They are outside and independent.
+Joining elementary diagrams over this pair retains any additional
+data that were given with a realization of the type.
+
+Recall that $x$ is algebraic over parameters if some formula over them
+places it in a finite set. An outside point is nonalgebraic over the
+base model. A nonalgebraic type can avoid any prescribed countable
+list in an extension by compactness, since each finite conjunction
+has infinitely many realizations.
+
+\begin{lemma}[Removing parameters]\label{le:remove}
+Suppose $a,b$ outside $M$ are each algebraic over $M$ and the other.
+Then their pair type over the empty set is not free.
+\end{lemma}
+\begin{proof}
+Otherwise place this pair in a common extension where it is independent
+outside another base $N$, with distinct supports $A,B$ over $N$.
+We may use countable models throughout, retaining the finite parameters
+and fiber bounds for the algebraicity witnesses. On shrinking a base,
+independence is retained by including witnesses for finite satisfiability
+in the named base, as in Section~\ref{sec:types}.
+
+Starting at $(a,b)$ take successive product copies $(a_i,b_i)$ of
+the joint type over $M$, making both entries of each later pair lie
+outside the algebraic closure of $M\cup N$. To do this fix an ultrafilter
+on pairs of $M$ representing the joint type and use it against all
+parameters of a countable elementary model containing both bases and
+earlier pairs. Its coordinate ultrafilters avoid finite sets, so the
+extension type has the required avoidance. The resulting finite lists
+of distinct pairs have permutation-invariant types over $M$.
+
+We claim that the two entries of each later pair have the same support
+over $N$. If their supports differ, use a formula putting $a_i$ in a
+fiber of size at most $d$ over $b_i$ and a fixed real tuple from $M$,
+replacing any interpreted parameters by presentations. Include in the
+formula the condition that the fiber has size at most $d$, so the bound
+holds at all parameters. Of these parameters put those in the support
+of $a_i$ over $N$ into $c$. Put the remaining outside parameters and
+$b_i$ into $e$, leaving parameters in $N$ fixed. We have
+$(a_i,c)\ind_N e$. If $a_i$ is nonalgebraic over $N,c$, take $d+1$
+distinct realizations of its type over $N,c$. Put their joint tuple
+together with $c$ in product over $N$ with $e$. By the marginal
+property all $d+1$ satisfy the same bounded fiber, a contradiction.
+Thus $a_i$ is algebraic over $M\cup N$, also impossible.
+
+Infinitely many later pairs now avoid one of $A,B$, say $A$ after
+exchanging the roles. The original $a$ is independent over $N$ of $b$
+and any finite list of these pairs. Taking product copies of $a$ against
+that same data shows it is nonalgebraic over the data. By permutation
+invariance over $M$, on any finite list of distinct retained pairs the
+first entry of the last pair is nonalgebraic over its second entry
+and the preceding pairs \emph{without naming $M$}. Indeed a contrary
+finite-fiber witness with just those arguments would be a formula on
+the list, transferable to a list ending in $(a,b)$.
+
+Let $D(x,y,z)$ be a uniformly fiber-guarded formula witnessing the
+algebraicity of the first entry over the second with some common
+parameter tuple from $M$. Build a new sequence of pairs $(u_i,v_i)$
+with the same ordered finite types over the empty set. At step $i$
+realize the required extension type, then keep the preceding pairs
+and $v_i$ fixed and vary $u_i$ within its type to avoid the finitely
+many fibers $D(x,v_i,z_j)$ for $j<i$. This is possible by the preceding
+nonalgebraicity. Choose $z_i$ so that $D(u_j,v_j,z_i)$ holds for
+$j\le i$. The existential assertion holds on that prefix by its type,
+since the original pairs have a common witness from $M$. The resulting
+matrix $D(u_i,v_i,z_j)$ has bit $[i\le j]$, contradicting
+Lemma~\ref{le:tuples}. If $z$ is empty the nonalgebraicity itself
+already gives a contradiction.
+\end{proof}
+
+\begin{lemma}[Two positions]\label{le:two}
+Let a complete type of an $m$-tuple on allowed sorts, $m\ge2$, have
+all its pair types free. It has a realization with two coordinates
+independent and outside some elementary model and all others inside it.
+\end{lemma}
+\begin{proof}
+Realize a pair independently outside a countable base $M_0$ and extend
+to the tuple. Group all positions having either of those two supports
+into blocks $I,J$, one per support. These blocks and the tuple of
+remaining entries have product type over $M_0$. Enlarge the base to
+include the remaining entries. Retake the two blocks by their product
+ultrafilters on $M_0$ evaluated against the larger model. This preserves
+their type with the remaining entries by the product property.
+The blocks are independent over the larger model, and every block entry
+stays outside by the equality tests against its elements.
+
+Among realizations with two nonempty, entrywise outside, independent
+blocks over a model $M$ and all remaining positions in $M$, minimize
+$|I|+|J|$. Suppose $i,j\in I$ are different and $x_i$ is nonalgebraic
+over $M,x_j$. Enlarge to a countable $M'$ containing $M,x_j$.
+Realize the $I$-type over $M,x_j$ keeping $x_i$ outside $M'$.
+This is possible by nonalgebraicity and the marginal property. Retake
+$J$ with the original ultrafilter on $M$ against $M'$ and this new
+$I$. The joint type over $M$ is preserved by the old independence.
+The new $J$ remains outside $M'$ and is independent of the new $I$
+over $M'$ by finite satisfiability. Move entries now in $M'$ to the
+fixed positions. At least $i$ remains, while $j$ has been removed.
+This contradicts minimality.
+
+Thus any two entries of $I$ are mutually algebraic over $M$, contrary
+to freeness by Lemma~\ref{le:remove}. The same applies to $J$, so
+both blocks are singletons.
+\end{proof}
+
+\subsection{Majority profiles and finite rank}\label{sec:rank}
+For a bit matrix of rows and tests, define its rank to be the largest
+depth of a complete binary tree of tests in which every root-to-leaf
+answer string is realized by a row along that path. The empty row set
+has rank $-1$. This is the usual binary decision-tree rank, also called
+Littlestone dimension.
+
+\begin{lemma}\label{le:rank}
+Every fixed full test with a fixed partition of its variables into
+object and test coordinates has a uniform finite rank bound.
+\end{lemma}
+\begin{proof}
+Otherwise compactness gives an infinite binary tree of tests and
+witnesses to all finite paths. Keep these in a countable elementary
+model. For each infinite branch a row ultrafilter extending its finite
+decisions gives a limit profile. Two branches differ at their first
+split. But the finite determination argument of Section~\ref{sec:types}
+allows only countably many profiles, since each is a Boolean function
+of finitely many rows of that model. This is a contradiction.
+\end{proof}
+
+We will use a consequence for automorphisms. The purpose of the rank
+bound here is to replace a possibly infinite orbit of profiles by a
+finite invariant set on which a repetition is unavoidable.
+
+\begin{lemma}[Orbit obstruction]\label{le:orbit}
+Let a group act on the rows and tests of a nonempty finite-rank matrix
+preserving its bits. For a test $z$ there cannot be two infinite lists
+of translates $g_s z$ and $h_s z$ such that every row gives zero on
+the first list and one on the second, with at most one exception on
+each list for that row.
+\end{lemma}
+\begin{proof}
+Take the closure of the row profiles for finite agreement in the compact
+product of bit spaces. A finite tree in the closure can be witnessed
+in the original set by finite agreement at its leaves, so rank does
+not increase. Repeatedly remove isolated points. At a point surviving
+$j$ removals every basic neighborhood contains a depth-$j$ tree of
+profiles in the initial closure. For the induction split two distinct
+points surviving the preceding stage in this neighborhood by a
+distinguishing test, and use the two smaller neighborhoods. Finite rank
+therefore gives a last nonempty derivative. It is compact and discrete,
+hence finite, and invariant under the group.
+
+The two list restrictions pass to the closure because a violation is
+witnessed at two indices. A profile in the finite invariant set with
+bit one at $z$ has translates with bit one at $g_s z$. Some translated
+profile repeats and violates the first restriction. Bit zero gives the
+same contradiction on the other list.
+\end{proof}
+
+\paragraph{Promoting a role.}
+Let $R$ be a full definable relation of arity $m\ge2$ on allowed sorts,
+using distinct role tags. In each role identify entries having identical
+rows against all choices of the other arguments. This is an allowed
+image. Keep the functional link to the image. The induced relation has
+distinct rows in each role and no rank increases, since every test and
+row in a tree can be lifted. In what follows $R$ denotes the induced
+relation. Assume positive rank bounds $d_i$ in all roles and let
+$d=\max_i d_i$. Let $L\ge1$ bound the ladder lengths of the role tests.
+Choose an odd $k$ with
+\[
+                   k>\max\{2(L^2+L),\,2^{d+1}L\}.
+\]
+In role $i$ consider lists of $k$ distinct entries for which at every
+original test at most $L$ entries dissent from the majority. Take the
+quotient by equality of their majority functions, forming a sort $P_i$
+of profiles. If two lists agree in $2L+1$ positions the majority
+functions agree at every test. As $k\ge4L+1$ this is an allowed sort.
+Promote a subset $S$ of roles by successive majorities in their lists
+and write $F_S$ for the result, with $F_\varnothing=R$.
+
+\begin{lemma}[Promotion]\label{le:promotion}
+The relations $F_S$ are definable and independent of lists and promotion
+order. At each final majority there are at most $L$ exceptions.
+The rank in role $i$ is at most $d_i-\mathbf1_{i\in S}$.
+\end{lemma}
+\begin{proof}
+For well-definedness induct on $|S|$, comparing two choices of last
+role. After the other promotions the $k$-by-$k$ matrix for the two
+lists has at most $L$ exceptions in each row and column by induction.
+For $a$ rows of one majority and $b$ columns of the opposite majority,
+every cell in the rectangle is an exception in its row or column.
+Hence $ab\le L(a+b)$. If $b>k/2$, then
+\[
+                  a\le L+\frac{L^2}{b-L}<L+1 .
+\]
+The same holds after transposition. This proves agreement of the
+two orders and the exception bound. A changed list can be promoted
+before the other last role and handled by induction. The one-list
+case is the definition, and all list lengths are fixed, giving FO
+definitions.
+
+Suppose a tree exceeds the claimed bound by one level, truncating if
+necessary. Choose a realizing object for every leaf. At each node
+replace promoted test coordinates, one at a time, by original entries
+of their lists, preserving the answers of the chosen leaves below it.
+At most $2^{d+1}L$ entries are excluded at any step. Once all tests
+are original this already contradicts the bound for an unpromoted
+object role. For a promoted object the resulting depth is $d_i$.
+At each leaf at most $d_i L$ entries in a presenting list disagree
+somewhere on the path. At least two distinct original entries remain.
+A test distinguishing them extends that leaf. Doing this at every
+leaf contradicts the original bound $d_i$.
+\end{proof}
+
+\paragraph{The profile of an outside entry.}
+For $x$ outside $M$ in role $i$ take an infinite sequence of product
+copies over $M$ beginning at $x$. At any original test, one bit occurs
+with at most $L$ exceptions. Otherwise each bit occurs at least $L+1$
+times. Permutation invariance of the product copies transports the
+existential assertion of a test giving any prescribed pattern to the
+same $L+1$ entries. This yields a ladder of length $L+1$. The argument
+works also for tests in elementary extensions.
+
+Every $k$-sublist therefore presents the same profile $p_i$. Disjoint
+sublists are independent and both define $p_i$, forcing $p_i\in M$.
+With other roles promoted, Lemma~\ref{le:promotion} on every $k$-sublist
+gives the same eventual-answer rule, with at most $L$ exceptions in
+the entire sequence. If two outside entries are independent and all
+others in $M$, take their two sequences in joint product, keeping the
+initial entries by the marginal property. The array of answers is
+constant at the original bit. Replacing either or both outside entries
+by their profiles preserves that bit.
+
+\subsection{Agreement from visible data}\label{sec:agreement}
+
+Suppose a visible structure of certified sorts and links includes
+the original role sorts and profile sorts and has FO definitions of
+$F_S$ for every nonempty $S$. The original $R$ need not yet be visible.
+Write $F$ with the replaced entries displayed, leaving the other
+arguments at their original values. Tags determine the set of promoted
+roles. A test with at least one promotion is visible.
+
+\begin{proposition}[Agreement]\label{pr:agree}
+Two original tuples with all pairs free and the same complete visible
+type have the same $R$-bit, even if they are in different full models.
+\end{proposition}
+\begin{proof}
+Suppose the bits are zero and one, respectively. Apply
+Lemma~\ref{le:two} to their full types separately, obtaining bases
+$M,N$ and two-element sets $I,J$ of varying roles. Take the joint
+sequences of Section~\ref{sec:rank} with profiles $p_i$ for $i\in I$
+and $q_j$ for $j\in J$. We explain how to compare the two sets of
+sequences in one visible graph.
+
+\paragraph{Identifying the visible parts.}
+Work initially with countable models. Name the tuples by the same
+$\bx$. Embed the first visible elementary diagram over $\bx$ in an
+extension of the second full structure. A finite requirement on new
+visible names holds there after existential quantification, by the
+common visible type. In the opposite direction extend the first full
+structure to include this enlarged visible part over the old one,
+using elementarity of the visible embedding. Continue alternately.
+At the two unions the visible parts coincide, with private full
+languages and common tuple $\bx$. The two original bases remain
+elementary in their respective full structures. Below, membership in
+a base for a visible vertex means membership in its visible part.
+
+In either sequence the map from its initial point to any later one over
+its own visible base is a partial visible elementary map. We can take
+a further elementary extension of the whole combined structure in which
+all these maps extend to visible automorphisms. Indeed, to add one
+visible argument impose its transported visible type over the range.
+Each finite part is satisfiable by existential quantification and
+partial elementarity. Extend maps and inverses in turn, covering all
+countably many maps and old visible points at each stage, and repeat
+for countably many stages. In the union the maps are bijective.
+They need preserve only the visible language. This construction
+retains the original sequence types and the eventual-answer statements
+about all tests, by elementarity.
+
+\paragraph{Swapping components.}
+Let $U_i^s$ be the connected component of the $s$-th entry of the
+first sequence at $i$ in the visible graph with $M$ removed. Let
+$V_j^s$ be the analogous component off $N$ on the second side. Write
+$U_i=U_i^0$, $V_j=V_j^0$. Within either family all components are
+pairwise disjoint by product independence, Lemma~\ref{le:support}
+and the path argument of Proposition~\ref{pr:joint}. A visible
+automorphism over the corresponding base takes an initial component
+to its copy. Compose such maps to compare any two copies in one
+sequence. Use the isomorphism on the first, its inverse on the second,
+and the identity elsewhere. This swap preserves every predicate.
+Only unary and binary data are stored, distinct components have no
+edges between them, and boundary incidences in the base are fixed.
+All copies in one sequence consequently have the same neighbors
+in their own base.
+
+The constant arrays of Section~\ref{sec:rank} give zero after either
+or both first-side substitutions in $I$, and one after either or both
+second-side substitutions in $J$. We use two rules.
+\begin{enumerate}
+\item \emph{Replacement.} In a test having a different promoted role,
+if all other entries avoid $U_i$, replacing $x_i$ by $p_i$ preserves
+the bit. Infinitely many swaps to copies avoid all those entries, so
+the bit at $x_i$ is the eventual answer. The rule also holds for $V_j$.
+In particular for $i\ne j$,
+\[
+ F(p_i,q_j)=0\ \Longrightarrow\ q_j\in U_i,\qquad
+ F(p_i,q_j)=1\ \Longrightarrow\ p_i\in V_j .
+\]
+For the first implication compare with the second-side single promotion
+at $j$. Every other original entry apart from $x_i$ avoids $U_i$.
+The second implication follows with the sides exchanged.
+\item \emph{Fixed subsequence.} If a visible automorphism fixes infinitely
+many entries of a sequence, the image of its profile agrees with that
+profile in every test having a different promoted role. Indeed, use
+the eventual-answer statement on the fixed subsequence with the
+inverse images of the other arguments and transport the answers.
+The other promotion ensures visibility even when the sequence entry
+itself is used.
+\end{enumerate}
+
+\paragraph{Contacts between the two families.}
+No $U_i^s$ can have neighbors in $M$ lying in two different designated
+components of the $V$ family, even two copies from the same sequence.
+Otherwise join the two neighbors by a path of length $l$ with interior
+in $U_i^s$. Swaps over $M$ give infinitely many internally disjoint
+such paths fixing the endpoints. By swaps over $N$ the endpoints can
+be moved into two disjoint lists of copies, independently for each
+cross pair. For endpoints in different copies of the same sequence
+use a permutation of its copies sending that ordered pair to the
+desired distinct targets. Each cross pair again has infinitely many
+internally disjoint paths of length $l$. In any finite square choose
+one path per cell greedily avoiding the other endpoints and earlier
+interiors. The diagonal construction of Lemma~\ref{le:descent} gives
+unbounded depth-$l$ clique minors, contrary to Proposition~\ref{pr:joint}.
+The symmetric contact restriction holds as well.
+
+Call $U=U_i$ and $V=V_j$ \emph{linked} when $U$ meets $N$, $V$ meets
+$M$, and some $M$-neighbor of $U$ lies in $V$. Starting from that
+neighbor, follow the contact edge and a path in $U$ to the first
+$N$-point. The part before it stays in $V$, so $V$ has an $N$-neighbor
+in $U$. This also proves the converse by symmetry. The contact
+restriction makes links a matching. We need two further consequences.
+
+\smallskip
+\noindent\emph{Unlinked components.}
+If $U$ meets $N$ and $V$ meets $M$ but they are unlinked, each
+$U_i^s$ meets at most one $V_j^t$. To see this, suppose the copies
+intersect. If $V_j^t$ meets $M$, go inside it from the intersection
+to the first $M$-point. This gives $U_i^s$, hence $U$, an $M$-neighbor
+in $V_j^t$. Continuing inside $U$ to $N$ gives $V_j^t$, hence $V$,
+an $N$-neighbor in $U$, a link. If $V_j^t$ misses $M$ then
+$V_j^t\subseteq U_i^s$. If $U_i^s$ meets $N$, going to the first
+$N$-point gives $V_j^t$, hence $V$, an $N$-neighbor in $U_i^s$.
+Since $V$ meets $M$, this gives $U_i^s$, hence $U$, an $M$-neighbor
+in $V$, again a link. Otherwise $U_i^s$ avoids $N$ and is contained
+in $V_j^t$. The intersecting components coincide in this last case.
+
+\smallskip
+\noindent\emph{Linked components.}
+If $U_i,V_j$ are linked, every $V_j^t$ avoids every $U_h^s$ with
+$h\in I\setminus\{i,j\}$. Indeed $V_j^t$ has an $N$-neighbor in $U_i$.
+If $V_j^t$ misses $M$ it lies in $U_i$. Otherwise an intersection with
+$U_h^s$ gives an $M$-neighbor in $V_j^t$ for $U_h^s$, hence for $U_h$.
+If $U_h$ meets $N$, the path to $N$ gives $V_j^t$ a second $N$-neighbor
+in $U_h$, forbidden by contacts. If $U_h$ misses $N$, then $x_h$
+is outside $N$, so $h\in J$. Now $U_h\subseteq V_h$ and the contact
+edge outside $N$ to $V_j^t$ is impossible.
+
+\paragraph{Exclusive roles and the disjoint case.}
+For $i\in I\setminus J$ and $j\in J\setminus I$, we claim $U_i,V_j$
+must be linked. They meet the opposite bases at $x_i,x_j$. If unlinked,
+exchange the two sides and complement the bits if necessary so that
+$F(p_i,q_j)=0$. This symmetry preserves all the rules, since majority
+commutes with complementation. Then $q_j\in U_i$. Let $h$ be the
+other member of $I$. In the order $i,h,j$, replacement at $h$ gives
+\[
+               F(x_i,p_h,q_j)=1,\qquad F(p_i,p_h,q_j)=0.
+\]
+Indeed $q_j$ lies in $U_i$, disjoint from $U_h$, and $p_i\in M$.
+Swap $U_i$ to a copy by $\sigma$. The swap fixes $p_i,p_h$ and all
+undisplayed arguments. By the unlinked intersection assertion it
+fixes infinitely many sequence entries at $j$. Thus
+$F(p_i,p_h,\sigma q_j)=0$. Since $\sigma q_j$ is outside $U_i$ we
+can replace $p_i$ by $x_i$. The fixed-subsequence rule with the retained
+promotion $p_h$ then replaces $\sigma q_j$ by $q_j$, contradicting
+the first equation. This proves the claim. If $I,J$ are disjoint
+there would be four links, impossible for a matching.
+
+\paragraph{One common role.}
+Write $I=\{a,c\}$, $J=\{b,c\}$. There is a link $U_a,V_b$. We may
+assume $F(p_a,q_b)=0$, so $q_b\in U_a$. The group $G$ generated by
+swaps of copies at $U_a$ and $V_b$ fixes the entire first sequence
+at $c$, by disjointness and the linked intersection assertion.
+Undisplayed entries are in both bases. For every $w$ in the orbit
+$W=Gp_c$, in role order $a,b,c$, we have
+\[
+              F(p_a,x_b,w)=0,\qquad F(x_a,q_b,w)=1 .
+\]
+For $w=p_c$ these follow from the first constant array and replacement
+at $c$ in the second-side single promotion, since $x_a,q_b\in U_a$.
+The fixed-subsequence rule gives the equations throughout $W$.
+
+Consider the invariant matrix $D(w,(u,v))=F(u,v,w)$ on $W$ and the
+orbit of $(x_a,x_b)$. It has finite rank by full translation and
+Lemma~\ref{le:rank}. At the initial test, replacement at $a$ gives
+zero for every $w$ outside $U_a$ since $x_b\in M$. Replacement at
+$b$ gives one outside $V_b$ since $x_a\in N$. Transport these assertions
+by the corresponding swaps to infinitely many distinct copies. Each
+row lies in at most one target component in each list, contradicting
+Lemma~\ref{le:orbit}.
+
+\paragraph{The same two roles.}
+Write $x,y$ for the two entries, $U,V$ and $U',V'$ for the respective
+pairs of components off $M$ and $N$, and $p,q$ and $p',q'$ for their
+profiles. Exchange roles and sides with bit complementation if needed
+so that $F(p,q')=0$, whence $q'\in U$.
+
+First, $U'$ meets $M$. Otherwise $U'\subseteq U$ since it contains
+$x$. As $q\in M$, replacement gives $F(p',q)=F(x,q)=0$, so
+$p'\in V$ by comparison with $F(p',y)=1$. Swapping $U$ to another
+copy fixes $p,p'$ and moves $q'$ to a point $w$ outside $U$ and $U'$.
+Now $F(p,w)=0$ and $F(p',w)=1$, while both equal $F(x,w)$, impossible.
+
+A path inside $U'$ from $x$ to its first $M$-point gives $U$ and
+every copy an $M$-neighbor in $U'$. They all avoid $V'$. Indeed if
+$V'$ misses $M$ it lies in $V$, and otherwise an intersection would
+give a second $M$-neighbor in $V'$, forbidden by contacts.
+The group $G$ generated by swaps of copies at $U$ and $U'$ thus fixes
+$V'$ pointwise, including $y$. Put $W=Gq'$. For $w=gq'$ and any
+first-role profile $z$ outside $V'$, replacement gives
+\[
+ F(z,w)=F(g^{-1}z,q')=F(g^{-1}z,y)=F(z,y).
+\]
+This applies to $p'$ and also to $p$ unless $p\in V'$, in which case
+$p$ is fixed and $F(p,w)=F(p,q')$. Hence $F(p,w)=0$ and $F(p',w)=1$
+throughout $W$. The invariant finite-rank matrix $D(w,u)=F(u,w)$ on
+$W$ and $Gx$ takes value zero at $x$ outside $U$ and one outside $U'$.
+The two lists of swaps again contradict Lemma~\ref{le:orbit}. This
+exhausts the cases.
+\end{proof}
+
+\subsection{Building descriptions and bounding their size}\label{sec:assembly}
+
+\paragraph{A finite visible decision.}
+In two separate copies of the full theory name original tuples and
+require opposite $R$-bits. In both copies forbid on every pair all
+small formulas of the appropriate roles. Require agreement on every
+visible formula of the tuples, translating it separately in the two
+copies. Proposition~\ref{pr:agree} says this is inconsistent. By
+compactness only finitely many small formulas and visible tests are
+needed. Use the union of the selected exclusions on both sides.
+Away from these exceptional pairs the bit is a Boolean function of
+the finite visible test vector. Indeed two realizations of one vector
+with different answers would satisfy the finite requirements. Disjoin
+the vectors giving one, assigning zero to unrealized vectors.
+
+\paragraph{Induction on relations.}
+We encode an arbitrary full definable relation on allowed sorts by
+lexicographic induction on its arity and the sum of the nonnegative
+role rank bounds. A unary predicate is stored directly and a nullary
+is a bit. At arity at least two, first identify equal rows in each
+role, with the functional links described in Section~\ref{sec:rank}.
+If a role has rank bound zero, its quotient has at most one member,
+since a test distinguishing two rows gives rank at least one.
+Existentially quantify that role and encode the shorter relation.
+On an empty role there was no original tuple to answer.
+
+Otherwise form the profile sorts and recursively encode all
+$F_S$ for $\varnothing\ne S$ by Lemma~\ref{le:promotion}.
+Keep the indicated shared sorts, give all other constituent sorts
+private tags and relativize quantifiers to the relevant parts.
+This supplies exactly the visible definitions used by
+Proposition~\ref{pr:agree}. Each of the finitely many exceptional
+pair tests obtained above defines an allowed pair sort. Store its
+two functional projections. Encode the restricted relation with this
+pair replacing its two positions, lowering the arity by one. Given
+the two original entries one tests membership in the exception by
+asking for a pair point with those projections. On overlaps the
+restricted answers agree. Outside all exceptions use the Boolean
+function of visible tests. The links to equal-row quotients transfer
+the answer back to the original roles.
+
+Combining these finite constructions for all input predicates proves
+part~1 of Theorem~\ref{th:struct}. Existence of a description uses
+neither an algorithm deciding freeness nor one computing uniform
+rank bounds. For part~3 apply the construction to any specified finite
+list of definable relations on already certified sorts, retaining their
+designations. The graph of Section~\ref{sec:roles} is jointly nowhere
+dense by Proposition~\ref{pr:joint}. A marker is harmless, and the
+decoded expansion is monadically stable by Lemma~\ref{le:stablegraph}
+and transduction closure. In particular arbitrary unary marks on the
+new points can now be made directly on designated vertices.
+
+\paragraph{Size without an algorithmic assumption.}
+It remains to prove the point bound in part~2. This cannot be deduced
+from sparsity alone, since the vertices of a sparse graph may themselves
+be very numerous. We show that many points simultaneously admit
+representatives whose coordinate pairs come from sparse graphs.
+
+Fix a sort of width $\ell$ on an $n$-element nonempty input.
+For any collection of nonempty subsets of the real domain, allowing
+multiplicity, group their sizes into $[2^j,2^{j+1})$. In the largest
+group mark elements independently with probability $p=2^{-j-1}$.
+For a set of size $s$ in this group the probability of a unique hit is
+\[
+        sp(1-p)^{s-1}\ge \tfrac12(1-p)^{1/p}\ge\tfrac18 .
+\]
+Some mark thus isolates a fraction at least
+$\alpha=1/(8(1+\lfloor\log_2 n\rfloor))$ of the collection.
+Starting with the empty prefix, apply this to the feasible next
+coordinates of the surviving points. Each retained prefix has a unique
+marked extension. After $\ell$ steps~\eqref{eq:selector} selects
+distinct tuples for at least an $\alpha^\ell$ fraction of all points,
+using $\ell$ marks on the input before any host is built.
+
+On a private tagged copy of the sort, each selected coordinate is a
+definable partial function to the real sort. The corresponding links
+omit $2$-by-$2$ rectangles. Apply Proposition~\ref{pr:joint} on the
+class with the $\ell$ arbitrary input marks. For two fixed coordinate
+positions draw an edge between the distinct real entries seen there
+in any selected tuple. For each such unordered pair take one witnessing
+point on the private copy. Different edges use different witnesses
+because the two coordinates are functions. This gives a once-subdivided
+copy of the pair graph in the joint visible graph. The pair graph is
+therefore a depth-one minor. Lemma~\ref{le:density} gives
+$O_\eta(u^{1+\eta})$ edges on each $u$-element subset, uniformly
+over the marks.
+
+Sum over position pairs. The union graph on the reals has an order
+with $O_\eta(N^\eta)$ later neighbors per vertex by minimum-degree
+deletion. The distinct entries of each selected tuple form a clique.
+Choose its earliest entry and then each of the $\ell$ coordinates from
+that entry and its later neighbors. This bounds the number of selected
+tuples by $O_\eta(n(1+N^\eta)^\ell)$, also for repeated coordinates.
+Multiplication by $\alpha^{-\ell}$ and arbitrarily small $\eta$ give
+$N^{1+o(1)}$ points. The argument sums edge estimates only, so it
+requires no closure of nowhere density under taking edge unions.
+Joint sparsity for any fixed passing description already follows from
+Proposition~\ref{pr:joint} on its certified subclass. This finishes
+Theorem~\ref{th:struct}.
+
+\subsection{Recovering selected tuples by unary tests}\label{sec:unary}
+
+On certified descriptions the support bound gives another listing algorithm.
+
+\begin{corollary}\label{cor:unary}
+For a fixed passing description, fix one choice of the marks in
+\eqref{eq:selector} per argument sort occurrence. The selected
+presentations, their equality joins and their joins along a stored
+predicate can each be recovered in $N^{1+o(1)}$ time using only
+$N^{o(1)}$ unary FO evaluations on the prefix carrier.
+\end{corollary}
+\begin{proof}
+In a selected relation each tuple is determined by a point, or by a
+pair in the stored predicate. The latter pairs form an allowed sort
+by rectangle exclusion. Treat the choices on the reals as extra marks.
+The functional links from the determining point to the tuple coordinates
+give exactly the subdivision argument of Section~\ref{sec:assembly}.
+Thus the graph joining distinct entries of each tuple has at most
+$uD$ edges on every $u$-element subset for some $D=N^{o(1)}$.
+
+Maintain an active set of reals, initially all, and consider only tuples
+entirely active. For each active $v$ let $K(v)$ consist of $v$ and all
+its co-occurring entries. At least half the active vertices have
+$|K(v)|\le 1+\lceil4D\rceil$. For $t$ indices some modulus at most
+$2(1+\binom t2\lceil\log_2 N\rceil)$ separates them all. Indeed the
+product of all pairwise differences would otherwise be divisible by
+the least common multiple up to this bound $2s$, whereas
+$\binom{2s}s\ge2^s$ divides that multiple as in Lemma~\ref{le:iso}.
+
+Try increasing moduli until at least half the vertices have some
+injective modulus on $K(v)$, recording the first success per vertex.
+For each residue a unary test in $v$ asks for two different members of
+$K(v)$ bearing that residue mark. This detects all collisions without
+a supplied $D$. For each tried modulus and each vector of coordinate
+residues, a unary test asks for a tuple with those residues containing
+$v$. At a vertex assigned that modulus the tuple, if present, is unique.
+Repeating with one index-bit mark at one coordinate at a time reads
+all its entries. Remove all successful vertices after the batch.
+A tuple is recovered when its first member is removed. Sorting removes
+duplicates from ties. There are logarithmically many batches, and the
+fixed width and the modulus bound give subpolynomially many unary
+queries, each affordable by Lemma~\ref{le:local}.
+\end{proof}
+
+\clearpage
+\section*{Author contributions and use of AI}
+Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
+
+\begin{thebibliography}{9}
+\setlength{\itemsep}{5pt plus 1pt minus 1pt}
+\bibitem{BS}
+Steffen van Bergerem and Nicole Schweikardt.
+Counting on nowhere dense classes.
+Preprint, 2026. \arxiv{2609.18875v2}.
+
+\bibitem{DEM}
+Jan Dreier, Ioannis Eleftheriadis, Nikolas M\"ahlmann, Rose McCarty,
+Micha{\l} Pilipczuk and Szymon Toru\'nczyk.
+First-order model checking on monadically stable graph classes.
+In \emph{65th IEEE Symposium on Foundations of Computer Science (FOCS)},
+pp.~21--30, 2024. \doi{10.1109/FOCS61266.2024.00012}.
+
+\bibitem{DGP}
+Jan Dreier, Jakub Gajarsk\'y and Micha{\l} Pilipczuk.
+Efficient reversal of transductions of sparse graph classes.
+Preprint, 2026. \arxiv{2601.14906v1}.
+
+\bibitem{DK}
+Jan Dreier and Clemens Kuske.
+Near-linear time computation of Welzl orders on graphs with linear
+neighborhood complexity. Preprint, 2026. \arxiv{2602.14625v2}.
+
+\bibitem{DMT}
+Jan Dreier, Nikolas M\"ahlmann and Szymon Toru\'nczyk.
+First-order model checking on monadically dependent graph classes.
+Preprint, 2026. \arxiv{2611.08143v2}.
+
+\bibitem{GKS}
+Martin Grohe, Stephan Kreutzer and Sebastian Siebertz.
+Deciding first-order properties of nowhere dense graphs.
+\emph{Journal of the ACM} 64(3), 17:1--17:32, 2017.
+\doi{10.1145/3051095}.
+
+\bibitem{Le}
+Linh V.~H. Le.
+Existential-positive sparsification of partially reflexive monadically
+dependent graph classes. Preprint, 2026.
+\href{https://hexagonmath.org/2612.04127v2}{Hexagon 2612.04127,
+author's fourth revision}.
+
+\bibitem{PW}
+Qian Peng and Peiwei Wu.
+Class-independent polynomial sparsification of monadically stable
+relational structures and tree-order obstructions.
+Zenodo, 2026. \doi{10.5281/zenodo.25792318}.
+
+\bibitem{SSV}
+Nicole Schweikardt, Luc Segoufin and Alexandre Vigny.
+Enumeration for FO queries over nowhere dense graphs.
+\emph{Journal of the ACM} 69(3), 22:1--22:37, 2022.
+\doi{10.1145/3517035}.
+\end{thebibliography}
+\end{document}
