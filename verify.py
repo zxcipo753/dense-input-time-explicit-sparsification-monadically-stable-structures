@@ -1,7 +1,8 @@
 """Finite checks for dense-input-time explicit sparsification.
 
-Python 3.8 or later, standard library only. Each suite keeps separate
-graph representations, logical syntax, caches, random seeds and counters.
+Python 3.8 or later, standard library only. Two graph suites use different
+representations and fixed random seeds. Separate tests check successors,
+the balancing and separation steps, and the two input representations.
 Exhaustive comparisons use full tables on small domains. These checks
 do not establish asymptotic bounds or quantify over infinite models.
 """
@@ -14,6 +15,117 @@ from functools import lru_cache
 from itertools import combinations, permutations, product
 from math import comb, gcd, prod
 from random import Random
+
+
+def small_subsets(values, limit):
+    """Immutable keys of size at most limit, including the empty key."""
+    items = sorted(values)
+    for size in range(min(limit, len(items)) + 1):
+        yield from map(frozenset, combinations(items, size))
+
+
+class Successors:
+    """Intersection lists and exclusion trees on finite named sets.
+
+    Use Python dictionaries for the logical tables. No timing claim is
+    inferred from the implementation of a dictionary lookup.
+    """
+    def __init__(self, vertices, sets, limit):
+        self.sets = tuple(sets)
+        self.limit = limit
+        self.incident = {v: set() for v in vertices}
+        for name, values in enumerate(sets):
+            for v in values:
+                self.incident[v].add(name)
+        lists = defaultdict(list)
+        for v in sorted(self.incident):
+            for key in small_subsets(self.incident[v], limit):
+                lists[key].append(v)
+        self.lists = dict(lists)
+        self.roots = {(key, i): self._build(key, i, frozenset())
+                      for key, rows in self.lists.items() for i in range(len(rows))}
+
+    def _count(self, key, excluded, a, b):
+        total = 0
+        for sub in small_subsets(excluded, len(excluded)):
+            rows = self.lists.get(key | sub, ())
+            size = bisect.bisect_right(rows, b) - bisect.bisect_left(rows, a)
+            total += (-1 if len(sub) % 2 else 1) * size
+        return total
+
+    def _build(self, key, start, excluded):
+        rows = self.lists[key]
+        lo, hi = start, len(rows)
+        while lo < hi:
+            mid = (lo + hi) // 2
+            count = self._count(key, excluded, rows[start], rows[mid])
+            assert 0 <= count <= mid - start + 1
+            if count:
+                hi = mid
+            else:
+                lo = mid + 1
+        children = {}
+        if lo < len(rows) and len(key) + len(excluded) < self.limit:
+            for name in self.incident[rows[lo]] - key - excluded:
+                children[name] = self._build(key, start, excluded | {name})
+        return lo, children
+
+    def first(self, key, negative, start):
+        assert key.isdisjoint(negative) and len(key | negative) <= self.limit
+        rows = self.lists.get(key, ())
+        if start >= len(rows):
+            return len(rows)
+        j, children = self.roots[key, start]
+        depth = 0
+        while j < len(rows):
+            blocked = [name for name in negative if rows[j] in self.sets[name]]
+            if not blocked:
+                break
+            j, children = children[min(blocked)]
+            depth += 1
+            assert depth <= len(negative)
+        return j
+
+    def answers(self, names, accepts):
+        """Traverse disjoint truth cells and resume just after each hit."""
+        for positive in small_subsets(names, len(names)):
+            if accepts(positive):
+                rows = self.lists.get(positive, ())
+                negative = names - positive
+                i = 0
+                while i < len(rows):
+                    j = self.first(positive, negative, i)
+                    if j == len(rows):
+                        break
+                    yield rows[j]
+                    i = j + 1
+
+
+def successor_checks():
+    # Include empty sets, equal sets with different names and unused names.
+    tests = 0
+    names = frozenset(range(3))
+    for n in range(5):
+        domain = frozenset(range(n))
+        for sets in product(small_subsets(domain, n), repeat=3):
+            index = Successors(domain, sets, 3)
+            for positive in small_subsets(names, 3):
+                rows = sorted(v for v in domain if all(v in sets[k] for k in positive))
+                assert list(index.lists.get(positive, ())) == rows
+                for negative in small_subsets(names - positive, 3):
+                    assert index.first(positive, negative, len(rows)) == len(rows)
+                    expected = len(rows)
+                    for i in reversed(range(len(rows))):
+                        if not any(rows[i] in sets[k] for k in negative):
+                            expected = i
+                        assert index.first(positive, negative, i) == expected
+                        tests += 1
+    assert tests == 282125
+    # A long forbidden run with two successive blocking sets.
+    runs = [frozenset(range(500)), frozenset(range(500, 999))]
+    index = Successors(range(1000), runs, 2)
+    assert list(index.answers(frozenset((0, 1)), lambda pos: not pos)) == [999]
+    print("successor positions", tests)
 
 
 def count_and_quotient_checks():
@@ -1522,6 +1634,164 @@ def count_and_quotient_checks():
                     stats["list_lengths"] += 1
 
 
+    def compile_next(root, formula, y, budget):
+        """Compile a small FO projection before seeing any prefix values."""
+        library = {}
+        domain = root.V
+
+        def named(vertices):
+            values = frozenset(vertices)
+            assert values <= domain
+            return ("bit", library.setdefault(values, len(library)))
+
+        @lru_cache(None)
+        def build(g, f):
+            if not g.V and free(f):
+                # Such a survivor branch cannot be entered with a legal value.
+                return (lambda arg: False), 0
+            expr = localize(g, f, budget)
+            plans, bound = {}, 0
+            for test in sorted(leaves(expr), key=repr):
+                supplied = sorted(free(test) - {y})
+                if not supplied:
+                    assert free(test) == {y}
+                    atom = named(local_array(g, test, y, budget))
+                    plans[test] = lambda arg, atom=atom: atom
+                    bound += 1
+                else:
+                    plans[test], cost = anchored(g, test, supplied)
+                    bound += cost
+
+            def evaluate(arg):
+                return replace(expr, lambda h: plans[h](arg))
+
+            return evaluate, bound
+
+        def anchored(g, test, supplied):
+            branches = {}
+            worst = 0
+            is_open = y in free(test)
+            for (c, _, _), (_, cluster, deleted, child, old) in zip(g.cv.groups, g.children):
+                cases = {}
+                values = tuple(sorted(deleted)) + (None,)
+                for split in product(values, repeat=len(supplied)):
+                    fixed = {x: v for x, v in zip(supplied, split) if v is not None}
+                    if not child.V and len(fixed) < len(supplied):
+                        continue
+                    tr = translate(test, child, old, fixed)
+                    survive, cost = build(child, tr)
+                    if not is_open:
+                        cases[split] = (survive, None, ())
+                    else:
+                        pieces = []
+                        cost += 2  # Intact cluster and survivor domain.
+                        for v in sorted(deleted):
+                            tr = translate(test, child, old, {**fixed, y: v})
+                            closed, extra = build(child, tr)
+                            pieces.append((named([v]), closed))
+                            cost += 1 + extra
+                        cases[split] = (survive, named(child.V), pieces)
+                    worst = max(worst, cost)
+                guard = named(cluster) if is_open else None
+                branches[c] = cluster, deleted, guard, cases
+
+            def evaluate(arg):
+                c = g.cv.owner[arg[supplied[0]]]
+                cluster, deleted, guard, cases = branches[c]
+                if any(arg[x] not in cluster for x in supplied):
+                    return False
+                split = tuple(arg[x] if arg[x] in deleted else None for x in supplied)
+                survive, live, pieces = cases[split]
+                answer = survive(arg)
+                if not is_open:
+                    assert isinstance(answer, bool)
+                    return answer
+                parts = [And(live, answer)]
+                for singleton, closed in pieces:
+                    bit_value = closed(arg)
+                    assert isinstance(bit_value, bool)
+                    parts.append(And(singleton, bit_value))
+                return And(guard, Or(*parts))
+
+            return evaluate, worst
+
+        get, limit = build(root, formula)
+        build.cache_clear()
+        sets = tuple(library)
+        table = Successors(domain, sets, max(1, limit))
+
+        def next_values(arg):
+            expr = get(arg)
+            names = frozenset(leaves(expr))
+            assert len(names) <= limit
+            return table.answers(names, lambda pos: replace(expr, lambda i: i in pos))
+
+        return next_values
+
+
+    def check_compiled_queries():
+        x, y, z = "x", "y", "z"
+        for n in range(5):
+            for edges in all_graphs(n):
+                g = Frame(edges, radius(1, 2))
+                for f in (E(x, y), Not(E(x, y)), True, False,
+                          Or(D(x, y), M(y, {0, 2})),
+                          Ex(z, And(E(x, z), E(z, y))),
+                          Not(Ex(z, And(E(x, z), Not(D(y, z)))))):
+                    get = compile_next(g, f, y, 1)
+                    for v in g.a:
+                        results = list(get({x: v}))
+                        expected = [u for u in sorted(g.a) if holds(g, f, {x: v, y: u})]
+                        assert sorted(results) == expected
+                        stats["compiled_fibers"] += 1
+                    clear()
+
+        def check_dfs(g, f, order, budget):
+            # Compile every projection first. Test all prefixes visited by DFS.
+            plans = []
+            projection = f
+            for var in reversed(order):
+                plans.append(compile_next(g, projection, var, budget))
+                projection = Ex(var, projection)
+            plans.reverse()
+
+            def walk(prefix):
+                h = len(prefix)
+                if h == len(order):
+                    yield prefix
+                    return
+                for value in plans[h](dict(zip(order, prefix))):
+                    yield from walk(prefix + (value,))
+
+            rows = list(walk(()))
+            direct = [row for row in product(sorted(g.a), repeat=len(order))
+                      if holds(g, f, dict(zip(order, row)))]
+            assert sorted(rows) == direct
+            stats["projected_queries"] += 1
+            clear()
+
+        for n in range(5):
+            path = graph(range(n), [(v, v+1) for v in range(n-1)])
+            if n <= 3:
+                g = Frame(path, radius(2, 3))
+                for f in (And(D(x, y), D(y, z)), E(x, y), Or(M(y, {1}), D(x, z)),
+                          True, False):
+                    check_dfs(g, f, (z, x, y), 2)
+            g = Frame(path, radius(1, 2))
+            for f in (E(x, y), Not(E(x, y)), And(M(x, {1}), D(x, y))):
+                check_dfs(g, f, (x, y), 1)
+        # Exercise distinct owners and arguments outside an anchored cluster.
+        g = Frame(graph(range(9), [(v, v+1) for v in range(4)]), radius(0, 3))
+        assert len(g.cv.groups) > 1
+        f = Or(And(E(x, y), Not(E(y, z))), And(D(x, z), M(y, {2, 7})))
+        get = compile_next(g, f, y, 0)
+        for u, v in product(g.a, repeat=2):
+            result = list(get({x: u, z: v}))
+            assert sorted(result) == [w for w in sorted(g.a)
+                                     if holds(g, f, {x: u, z: v, y: w})]
+            stats["compiled_fibers"] += 1
+
+
     def main():
         groups = [
             ("path packing, elimination, weak reach, covers", check_order),
@@ -1532,6 +1802,7 @@ def count_and_quotient_checks():
             ("coordinate isolation, equivalence joins and decoding tables", check_quotients),
             ("prefix carriers, explicit role graphs, slices and model checking", check_hosts),
             ("cost recurrences, full replacement and probe adversaries", check_costs),
+            ("one open coordinate and projected enumeration", check_compiled_queries),
         ]
         for label, fn in groups:
             fn()
@@ -1580,7 +1851,7 @@ def structure_and_graph_checks():
                 stats['label sets'] += 1
         for s in range(1, 1025):
             den = 2**s.bit_length()
-            assert 8*s*(den-1)**(s-1) >= den**s
+            assert 4*s*(den-1)**(s-1) >= den**s
         # Exact density-reduction estimates, including witness multiplicity.
         for t in range(3, 19):
             for d in range(2*t, 101):
@@ -2810,19 +3081,22 @@ def structure_and_graph_checks():
                     for (x,y),root in seen.items():
                         assert root>=n and {x,y}=={rows[root-n][a],rows[root-n][b]}
                     stats['subdivision lifts'] += 1
-        # Verify the exclusive-role matching contradiction and the order-free
-        # finite orbit obstruction on all small permutation actions below.
-        for links in subsets(product(range(2),repeat=2)):
-            if len({x for x,y in links})==len({y for x,y in links})==len(links):
-                assert len(links)<4
-        for r in range(1,5):
-            for f in product((0,1),repeat=r):
-                for perm in permutations(range(r)):
-                    for target in range(r):
-                        assert f[perm.index(perm[target])]==f[target]
-                for seq in product(range(r),repeat=r+1):
-                    # Repeating a translated row forces two copies of its initial bit.
-                    assert max(Counter(seq).values())>=2
+        # Check the 2-by-2 matching count and finite pigeonhole step.
+        # A cyclic binary matrix M(i,j) = f(i-j) is invariant under joint
+        # translations. These examples do not test the compactness argument.
+        for links in subsets(product(range(2), repeat=2)):
+            if len({x for x, y in links}) == len({y for x, y in links}) == len(links):
+                assert len(links) < 4
+        for r in range(1, 5):
+            for f in product((0, 1), repeat=r):
+                matrix = [[f[(i-j) % r] for j in range(r)] for i in range(r)]
+                for i, j, k in product(range(r), repeat=3):
+                    assert matrix[i][j] == matrix[(i+k) % r][(j+k) % r]
+                for seq in product(range(r), repeat=r+1):
+                    # The translates of row 0 repeat. One row then takes
+                    # the bit at (0,0) on at least two translated tests.
+                    assert any(sum(row[j] == matrix[0][0] for j in seq) >= 2
+                               for row in matrix)
                     stats['orbit lists'] += 1
         # A cone over many leaves with two contacts in different swappable
         # components would give a subdivision. Check the resulting minor model.
@@ -2934,9 +3208,270 @@ def structure_and_graph_checks():
     main()
 
 
+def balancing_checks():
+    """Check the weights with integers, including complete small trial schedules."""
+    def bounds(kind, u, v, d, c):
+        # The conditional count is u + Binomial(v, 1/d). Return the
+        # numerator of the majorant under denominator 128*(c+1)*d^2.
+        mean = u*d + v
+        if kind == "one":
+            quadratic = 2*d*mean - mean*mean - v*(d-1)
+            return 65*(c+1)*(2*d*d - quadratic)
+        if kind == "large":
+            return 128*(c*d*d + d*mean)
+        assert kind == "small"
+        return 128*c*(d*d + d*mean)
+
+    def actual(kind, u, c):
+        if kind == "one":
+            return 65*(c+1)*(1 if u == 1 else 2)
+        bad = u > c if kind == "large" else u > 0
+        return 128*c*(2 if bad else 1)
+
+    assert Fraction(1, 65) - Fraction(1, 512) > Fraction(1, 128)
+    for t in range(1, 256):
+        for size in range(t, 4*t+1):
+            # mu - mu^2 >= 7/64 at every intermediate size.
+            assert size*(8*t-size) >= 7*t*t
+    for k in (1, 2, 4):
+        c = 512*(k + 2**k)
+        for t in (1, 8, 256, 2*c):
+            d = 8*t
+            unit = 128*(c+1)*d*d
+            for kind, sizes in (("one", (t, 4*t)), ("large", (1, 4*t)),
+                                ("small", (0, (4*t-1)//c))):
+                for size in sizes:
+                    assert bounds(kind, 0, size, d, c) <= unit
+                for u in (0, 1, 2, 3, c-1, c, c+1, 4*t):
+                    assert actual(kind, u, c)*d*d <= bounds(kind, u, 0, d, c)
+                    for v in (1, 2, t):
+                        left = (d-1)*bounds(kind, u, v-1, d, c)
+                        right = bounds(kind, u+1, v-1, d, c)
+                        assert left + right == d*bounds(kind, u, v, d, c)
+
+    def residuals(domain, sets, k, c):
+        roots = set()
+        for key in small_subsets(range(len(sets)), k):
+            roots.add(domain.intersection(*(sets[i] for i in key)))
+        roots.discard(frozenset())
+        seen = roots
+        for _ in range(k):
+            seen = seen | {T-A for T in seen for A in sets
+                           if len(T & A)*c >= len(T) and T-A}
+        return seen
+
+    # Check the small-intersection case, including the strict threshold.
+    for k in (1, 2, 3):
+        c = 512*(k + 2**k)
+        domain = frozenset(range(2*c+1))
+        sets = (frozenset(range(c)), frozenset({c}), frozenset({c, c+1}))
+        stored = residuals(domain, sets, k, c)
+        for pos in small_subsets(range(3), k):
+            root = domain.intersection(*(sets[i] for i in pos))
+            for neg in small_subsets(set(range(3))-pos, k-len(pos)):
+                cell = root.difference(*(sets[i] for i in neg))
+                if not cell:
+                    continue
+                T = root
+                while True:
+                    heavy = [i for i in sorted(neg) if c*len(sets[i] & T) >= len(T)]
+                    if not heavy:
+                        break
+                    T = T - sets[heavy[0]]
+                assert T in stored and cell <= T and c*len(cell) >= (c-k)*len(T)
+                assert all(c*len(T & sets[i]) < len(T) for i in neg)
+
+    # Run the specified number of trials on a small overlapping set system.
+    # Scanning all conditions here is an oracle for the incidence updates.
+    domain = frozenset(range(4))
+    sets = (frozenset([0, 1, 2]), frozenset([1, 2, 3]))
+    k = 2
+    B = k + 2**k
+    c = 512*B
+    stored = sorted(residuals(domain, sets, k, c), key=lambda T: tuple(sorted(T)))
+    marks = set()
+    total_trials = 0
+    for t in (1, 2, 4):
+        d = 8*t
+        conditions = []
+        for T in stored:
+            if len(T) <= 4*t:
+                if t <= len(T):
+                    conditions.append(("one", T))
+                conditions.append(("large", T))
+                conditions.extend(("small", T & A) for A in sets
+                                  if 0 < c*len(T & A) < len(T))
+        H = len(conditions)
+        r = 128*(B+1)*H.bit_length()
+        total_trials += r
+        unit = 128*(c+1)
+        weights = [1]*H
+        counts = [0]*H
+        for _ in range(r):
+            marked = set()
+            remaining = set(domain)
+            upper = sum(weights)*unit*d*d
+            for x in sorted(domain):
+                remaining.remove(x)
+                candidates = []
+                for bit in (0, 1):
+                    score = 0
+                    for w, (kind, T) in zip(weights, conditions):
+                        u = len(T & marked) + bit*(x in T)
+                        score += w*bounds(kind, u, len(T & remaining), d, c)
+                    candidates.append(score)
+                assert (d-1)*candidates[0] + candidates[1] <= d*upper
+                upper = min(candidates)
+                if candidates[1] < candidates[0]:
+                    marked.add(x)
+            for i, (kind, T) in enumerate(conditions):
+                u = len(T & marked)
+                event = {"one": u == 1, "large": u > c, "small": u > 0}[kind]
+                counts[i] += int(event)
+                weights[i] *= actual(kind, u, c)
+            assert sum(weights)*d*d <= upper
+            marks.add(frozenset(marked))
+        assert sum(weights) <= H*unit**r
+        good = [x for x, (kind, _) in zip(counts, conditions) if kind == "one"]
+        bad = [x for x, (kind, _) in zip(counts, conditions) if kind != "one"]
+        assert min(good) > B*max(bad)
+    # All Boolean functions of the two named sets, including multi-cell fibers.
+    for mask in range(16):
+        fiber = {x for x in domain if mask & (1 << sum(1 << j for j, A in enumerate(sets)
+                                                        if x in A))}
+        assert not fiber or any(1 <= len(fiber & mark) <= c*2**k for mark in marks)
+    print("deterministic balancing trials", total_trials)
+
+
+def separation_checks():
+    """Construct small binary maps by fixing every matrix entry exactly."""
+    def parity(n):
+        return bin(n).count("1") % 2
+
+    examples = 0
+    for ell in (2, 3, 4):
+        full = (1 << ell) - 1
+        for s in (1, 2, 3, 5):
+            b = (4*s-1).bit_length()
+            h = 4*s*(ell+1)
+            killed = [0]*(full+1)
+            maps = []
+            for _ in range(h):
+                rows = [0]*b
+                left = [full]*b
+
+                def score():
+                    # 2^b times the expected increase of the potential.
+                    value = 0
+                    for v in range(1, full+1):
+                        q = 1
+                        for mask, free in zip(rows, left):
+                            if not v & free:
+                                q *= 2*(1-parity(v & mask))
+                        value += q << killed[v]
+                    return value
+
+                old = sum(1 << c for c in killed[1:])
+                current = score()
+                assert current == old
+                for i, j in product(range(b), range(ell)):
+                    left[i] ^= 1 << j
+                    zero = score()
+                    rows[i] |= 1 << j
+                    one = score()
+                    assert zero + one == 2*current
+                    if zero <= one:
+                        rows[i] ^= 1 << j
+                    current = min(zero, one)
+                images = [sum(parity(v & row) << i for i, row in enumerate(rows))
+                          for v in range(full+1)]
+                maps.append(images)
+                for v in range(1, full+1):
+                    killed[v] += images[v] == 0
+                new = sum(1 << c for c in killed[1:])
+                assert (new-old)*(1 << b) == current <= old
+            assert sum(1 << c for c in killed[1:]) < 1 << (h//s)
+            for hits in small_subsets(range(full+1), s):
+                for target in hits:
+                    assert any(all(row[target] != row[x] for x in hits - {target})
+                               for row in maps)
+                    examples += 1
+    print("designated hits separated", examples)
+
+
+def representation_checks():
+    """Raw graph transcripts, star fibers and the arbitrary-order list promise."""
+    transcripts = 0
+    for n in range(2, 6):
+        pairs = frozenset(combinations(range(n), 2))
+        for read in small_subsets(pairs, len(pairs)-1):
+            edge = min(pairs-read)
+            assert all(pair != edge for pair in read)
+            # A single true edge changes both the count and the universal quotient.
+            def measures(edges):
+                domain = set(range(n)) if edges else set()
+                return len(domain), int(bool(domain))
+
+            assert measures(set()) == (0, 0) and measures({edge}) == (n, 1)
+            transcripts += 1
+    # Every ordered pair of proposed marks on a four-element set of
+    # untouched neighbors leaves a nonempty star fiber after pruning.
+    neighbors = frozenset(range(1, 5))
+    for marks in product(small_subsets(neighbors, 4), repeat=2):
+        alive = neighbors
+        while any(len(alive & mark) == 1 for mark in marks):
+            mark = next(S for S in marks if len(alive & S) == 1)
+            alive = alive - mark
+        assert len(alive) >= len(neighbors) - len(marks)
+        assert all(len(alive & A) != 1 for A in marks)
+
+    cuts = 0
+    for n, a in ((2, 2), (2, 3), (3, 2), (3, 3), (4, 3)):
+        tuples = sorted(product(range(n), repeat=a), key=lambda x: (len(set(x)) > 1, x))
+        for m in range(1, n**a):
+            cut = tuples[m-1]
+            low = [set(range(c)) for c in cut]
+            same = [{c} for c in cut]
+
+            def prefix(row):
+                diagonal = len(set(row)) == 1
+                if diagonal != (len(set(cut)) == 1):
+                    return diagonal
+                for x, L, E in zip(row, low, same):
+                    if x not in E:
+                        return x in L
+                return True
+
+            before = {x for x in tuples if prefix(x)}
+            assert before == set(tuples[:m])
+            after = (before - {tuples[0]}) | {tuples[-1]}
+            assert len(after) == m and len(before & after) == m-1
+            for unseen in range(m):
+                common = tuples[1:m]
+                one = common[:unseen] + [tuples[0]] + common[unseen:]
+                other = common[:unseen] + [tuples[-1]] + common[unseen:]
+                assert before == set(one) and after == set(other)
+                assert [i for i in range(m) if one[i] != other[i]] == [unseen]
+                cuts += 1
+    # Check exponent comparisons in the counting argument on a subsequence.
+    # At n=2^(12*k^2), the powers n^(1/(2k)), n^(1/(3k)) are integral.
+    for k in range(3, 16):
+        n = 1 << (12*k*k)
+        s = n << (4*k)
+        edges = n << (6*k)
+        assert (n-1)*(1 << (6*k-1)) - k*(1 << (6*k*k)) >= edges//4
+        assert s > n*(1 << (3*k))
+        assert s*(1 << (2*k)) == edges
+    print("proper raw graph read sets", transcripts)
+    print("unread tuple positions", cuts)
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("Run with assertions enabled")
     count_and_quotient_checks()
     structure_and_graph_checks()
-    print("All 20 finite test groups passed.")
+    for test in (successor_checks, balancing_checks, separation_checks, representation_checks):
+        test()
+        print("PASS", test.__name__, flush=True)
+    print("All 25 finite test groups passed.")

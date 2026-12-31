@@ -1,91 +1,110 @@
 # Dense-Input-Time Explicit Sparsification of Monadically Stable Relational Structures
 
-[Qian Peng](mailto:qianpeng@student.unimelb.edu.au) (corresponding author) · [Peiwei Wu](https://orcid.org/0009-0008-3096-1669)  
-December 30, 2026 · [Manuscript](main.pdf) · [LaTeX source](main.tex) · [Finite checks](verify.py) · [Citation](CITATION.cff)
+[Qian Peng](mailto:qianpeng@student.unimelb.edu.au) (corresponding author) and Peiwei Wu  
+December 30, 2026
 
-## Result
+[Manuscript](main.tex) · [Verification program](verify.py) · [Citation](CITATION.cff) · [Deposit metadata](.zenodo.json) · [License](LICENSE)
 
-For a fixed finite relational vocabulary of arity at most $a$, where $a\ge 2$,
-one deterministic encoder takes only the input structure. On every monadically
-stable class it runs in $(n+2)^{a+o(1)}$ time. In particular the binary bound
-is $(n+2)^{2+o(1)}$. For dense bit tables of length $L\ge n^a$, this is at
-most $(L+2)^{1+o(1)}$. Short adjacency lists fall outside this length bound.
+## Result and input model
 
-The output consists of a marked simple graph, a map from the input elements
-to distinct vertices, and decoding formulas. The graphs on each input class
-lie in one nowhere dense class, have $(n+2)^{1+o(1)}$ total size and admit
-one copying-free first-order decoder with a fixed finite palette. All exponent
-bounds allow every positive slack. The encoder requires neither a supplied
-slack nor class parameters.
+Fix a finite relational vocabulary of arity at most $a$, with $a\ge 2$.
+For $n$ elements put $N=n+2$. One deterministic encoder takes the structure
+alone and runs in $N^{a+o(1)}$ time on each monadically stable class.
+This means an upper bound of $O(N^{a+\varepsilon})$ for each fixed
+$\varepsilon>0$. The encoder takes neither the class nor the slack as input.
 
-Fixed-sentence model checking has the same time bound. For fixed first-order
-queries the bound also suffices for preprocessing before constant-delay
-enumeration in the RAM model, by the
-[enumeration theorem of Schweikardt, Segoufin and Vigny](https://doi.org/10.1145/3517035).
-For a single ordered relation that is empty or contains one tuple, a deterministic
-exact algorithm can be forced to probe all $n^a$ bits even to decide nonemptiness.
+The encoder writes a marked simple graph, an injection of the elements
+into its vertices and a first-order decoder. On each class the graphs
+are nowhere dense and have $N^{1+o(1)}$ vertices, edges and mark incidences
+in total. A single finite palette and copying-free decoder suffice for
+that class. The algorithm returns the branch it used. Section 7 explains
+how computable ladder bounds would also give a common decoder by proof search.
 
-## Guide to the proof
+The paper distinguishes two representations.
 
-- Sections 2–3 build a counting index for assignments with pinned coordinates
-  and at most one further coordinate in an interval of an external order.
-- Sections 4–5 isolate feasible coordinates for all parameter assignments
-  simultaneously. Formula (9) selects at most one tuple per point in each
-  choice of marks. On an $m$-vertex nowhere dense input, Theorem 5 writes
-  $M$ quotient points and $e$ ordered predicate pairs in
-  $(m+M+e+1)(m+2)^{o(1)}$ time.
-- Sections 6–7 give the description test, the marked graph construction and
-  the arity induction. Each nonbinary extension makes one lower-arity call
-  shared by all tests and by the quotient construction.
-- Appendix I proves the sparse graph and locality bounds. Appendix II proves
-  the structural description theorem, including joint sparsity, stability of
-  the expansions and the bound on the number of points.
+- **Original structure.** Relations may be raw bit tables or arbitrary-order
+  lists of distinct true tuples. When the table length satisfies $L\ge n^a$,
+  the time is at most $(L+2)^{1+o(1)}$. This length bound does not cover
+  short lists. Repeated coordinates, nullaries and empty universes are allowed.
+- **Auxiliary graph.** Lemma 2, Theorem 3, Lemma 4 and Theorem 5 use an
+  indexed $m$-vertex graph supplied by edge or adjacency lists, with unary
+  marks in lists or arrays. Write $Z_m=m+2$. Equation (8) gives time
+  $(m+M+e+1)Z_m^{o(1)}$ for $M$ quotient points and $e$ ordered predicate
+  pairs. A raw adjacency bit table incurs a separate, one-time
+  $O(Z_m^2\operatorname{polylog} Z_m)$ conversion cost. On the empty graph,
+  distinguishing a single hidden edge requires probing all $\binom{m}{2}$
+  unordered pairs. The encoder supplies its graph carriers in list form.
+
+Fixed-sentence model checking and preprocessing for fixed first-order
+queries take the same time as encoding. Corollary 7 proves constant delay
+on a word RAM, including the first answer and the end signal.
+
+## Guide to the proofs
 
 The [earlier sparsification paper](https://doi.org/10.5281/zenodo.25792318)
-gives the comparison bound $O((n+2)^{a+1+\varepsilon})$. The manuscript
-includes the structural argument needed for the present bound.
+gives the structural construction, the previous $a+1+\varepsilon$ exponent
+and the two probe arguments. The present manuscript contains all proofs
+needed for the improved exponent.
 
-## Reproduce the checks
+- Sections 2 and 3 build a counting index for any pins and an interval on
+  one more coordinate in an external order. Bisection gives total listing time.
+- Section 4 gives a direct isolation argument using disjoint cores, then
+  constructs $O(\log^3 Z_m)$ marks deterministically. For every nonempty
+  fiber of a fixed formula, some mark singles out one value.
+- Section 5 uses these marks to list at most one presentation per point
+  per choice. Equality joins identify occurrences of the same point, and
+  predicate joins recover the ordered pairs.
+- Sections 6 and 7 specify the certificates, the graph and the induction
+  on arity. Each nonbinary extension shares one lower-arity call. A separate
+  successor table handles negative membership tests in Corollary 7.
+- Section 7 also proves the $n^a$ bit-probe bound and the full-entry
+  lower bound for lists of every known intermediate length. Its counting
+  argument rules out a prescribed subpolynomial size factor on all classes.
+  The corresponding time lower bound concerns writing every new host in full.
+- Appendix I proves the sparse graph and locality lemmas. Appendix II proves
+  the structural description theorem. Corollary 22 assumes a stable class
+  and a supplied sparse prefix carrier with the interpretation and map.
 
-The checker uses the Python standard library and runs with Python 3.8 or
-later. Keep assertions enabled. From this directory run
+## Reproduce the finite checks
+
+Use Python 3.8 or later with assertions enabled. The program uses only the
+standard library, fixed seeds and data generated in memory. From this
+directory run
 
 ```sh
-OMP_NUM_THREADS=1 python3 -I -B -W error verify.py
+python3 -I -B -W error verify.py
 ```
 
-The first eight groups use shortest-path and direct formula oracles to check
-elimination, local counts, simultaneous isolation, quotient joins, prefix
-maps and time recurrences. The next twelve use a separate graph and formula
-representation to test augmentation, isolation on overlapping covers,
-recovery by unary tests, graph decoding, majority profiles, component
-intersections and other finite implications.
+Success prints `All 25 finite test groups passed.` and returns exit status 0.
+The two graph suites use different small-graph and formula representations.
+The additional tests cover one-coordinate compilation, traversal of projected
+queries, successors, balanced marks, binary maps and input transcripts.
 
-| Selected comparisons | Count |
+| Selected finite comparisons | Count |
 | --- | ---: |
 | Pin and interval counts against direct evaluation | 20,360 |
 | Nonempty fibers in the disjoint-core tests | 3,501 |
 | Join batches in the first quotient suite | 53,224 |
-| Unary tuple queries in the second suite | 733,057 |
-| Explicit quotient hosts in the second suite | 24 |
-| Component implications on finite graphs | 10,904 |
+| Compiled fibers compared with direct formula evaluation | 2,076 |
+| Projected queries traversed to completion | 35 |
+| Successor positions compared with direct scans | 282,125 |
+| Deterministic marking trials on a four-element set system | 9,856 |
+| Designated hits checked under binary maps | 34,440 |
+| Proper sets of probed unordered graph pairs | 1,094 |
+| Unread positions in equal-length tuple lists | 2,437 |
 
-The checker uses exhaustive tables for some small-instance oracles and
-specified finite descriptions for the prefix tests. It does not implement
-the unbounded search over all descriptions. The compactness arguments,
-uniform estimates and infinite-model claims are proved in the manuscript.
+The graph tests use explicit distance oracles. Most quotient batches use
+known class tables, with selected joins evaluated through the signed index.
+The prefix tests use specified descriptions. The successor tests exhaust
+all ordered triples of subsets on domains of size zero through four, then
+check a long forbidden run. The trial and binary-map tests exercise the
+two steps of the smaller-family proof separately. The program does not
+implement the general search over descriptions, certify infinite-model
+arguments, or measure asymptotic time or RAM delay.
 
-## Build and integrity
+## Source and license
 
-Check the distributed files before rebuilding. A new PDF build may change
-timestamps and the checksum.
-
-```sh
-shasum -a 256 -c SHA256SUMS.txt
-tectonic -X compile main.tex
-```
-
-The manifest covers the source, PDF, checker, citation file and this guide.
-The [author metadata](CITATION.cff) includes the ORCIDs of
-[Qian Peng](https://orcid.org/0009-0009-2486-2485) and
-[Peiwei Wu](https://orcid.org/0009-0008-3096-1669).
+All manuscript text, proofs, tables and references are in [main.tex](main.tex).
+It uses standard LaTeX packages and requires no external bibliography, figures
+or generated data. The paper and verification program are distributed under
+[Creative Commons Attribution 4.0 International](LICENSE).

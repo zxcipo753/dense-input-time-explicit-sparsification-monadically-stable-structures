@@ -1,7 +1,7 @@
 {
   "title": "Dense-Input-Time Explicit Sparsification of Monadically Stable Relational Structures",
   "publication_date": "2026-12-30",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "upload_type": "publication",
   "publication_type": "preprint",
   "creators": [
@@ -16,12 +16,13 @@
       "affiliations": []
     }
   ],
-  "description": "For each fixed finite relational vocabulary of maximum arity a at least two, a deterministic encoder without class advice runs in (n+2)^(a+o(1)) time on every monadically stable class of n-element structures. It constructs a marked simple graph of total size (n+2)^(1+o(1)) and an explicit injection of the original elements into its vertices. On each input class the graphs belong to one nowhere dense class and admit a fixed copying-free first-order decoder. The main algorithmic step materializes a first-order quotient on a nowhere dense graph in time almost linear in the combined input and quotient sizes. Simultaneous isolation of feasible coordinates and a restricted counting index avoid enumerating all presentations of a point. Fixed-sentence model checking and preprocessing for constant-delay first-order enumeration have the same time bound as encoding. For dense tables the bound is almost linear in the input length, and a single ordered relation can force all n^a bit probes.",
+  "description": "For every fixed finite relational vocabulary of arity at most a, with a at least two, a deterministic encoder runs without class advice in (n+2)^(a+o(1)) time on each monadically stable class. It maps an n-element input to a marked simple graph of total size (n+2)^(1+o(1)) and an injection into the vertices. On each class the hosts are nowhere dense and a single copying-free first-order interpretation recovers the inputs. On an m-vertex nowhere dense graph supplied by edge or adjacency lists, the encoder materializes a definable quotient in time almost linear in the combined input and output sizes. A raw adjacency table incurs a separate scan. A deterministic family of O(log^3(m+2)) unary sets isolates a feasible value in every nonempty fiber of a fixed formula. Compiling one free coordinate at a time gives constant-delay enumeration on a word RAM after the same preprocessing bound as encoding. We prove the probe bounds for raw tables and arbitrary-order tuple lists and show why no single prescribed subpolynomial size overhead works on every class.",
   "keywords": [
     "monadic stability",
     "nowhere dense graphs",
     "first-order interpretations",
     "sparsification",
     "query enumeration"
-  ]
+  ],
+  "license": "cc-by-4.0"
 }

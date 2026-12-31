@@ -1,9 +1,10 @@
 cff-version: "1.2.0"
-message: "Please cite the accompanying preprint when using these verification programs."
+message: "Please cite the accompanying preprint when using the verification program."
 type: software
 title: "Dense-Input-Time Explicit Sparsification of Monadically Stable Relational Structures"
-version: "1.0.0"
+version: "1.1.0"
 date-released: "2026-12-30"
+license: CC-BY-4.0
 repository-code: "https://github.com/zxcipo753/dense-input-time-explicit-sparsification-monadically-stable-structures"
 authors:
   - family-names: "Peng"
